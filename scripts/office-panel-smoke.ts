@@ -1,0 +1,57 @@
+/** @module scripts/office-panel-smoke — drive the real editor against synthetic input. */
+import { app, BrowserWindow } from 'electron';
+import { readFileSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
+import assert from 'node:assert/strict';
+// Exercise synthetic CODE documents in an isolated Electron view; Desktop integration has a separate smoke.
+import { WebContentsView } from 'electron';
+import type { RuntimePanel } from '@mentalok.io/app-sdk/runtime';
+
+async function openRuntimePanel(parent:Electron.View,port:number,frame:RuntimePanel) {
+  const origin=`http://127.0.0.1:${port}`;
+  const url=new URL(frame.path,origin);
+  assert.equal(url.origin,origin);
+  const view=new WebContentsView({webPreferences:{partition:`panel-${crypto.randomUUID()}`,sandbox:true,nodeIntegration:false,contextIsolation:true}});
+  const guest=view.webContents;
+  guest.setWindowOpenHandler(()=>({action:'deny'}));
+  guest.session.setPermissionRequestHandler((_wc,_permission,done)=>done(false));
+  guest.session.webRequest.onBeforeRequest(({url},done)=>done({cancel:![origin,origin.replace('http:', 'ws:')].includes(new URL(url).origin)}));
+  parent.addChildView(view);
+  await guest.loadURL(url.href,frame.form ? {postData:[{type:'rawData',bytes:Buffer.from(new URLSearchParams(frame.form).toString())}],extraHeaders:'Content-Type: application/x-www-form-urlencoded\r\n'} : {});
+  return {view,dispose:()=>guest.close()};
+}
+
+app.whenReady().then(async () => {
+  const config = JSON.parse(readFileSync(0,'utf8'));
+  const window = new BrowserWindow({ show:false, width:1400, height:900 });
+  const panel = await openRuntimePanel(window.contentView, config.port, config.frame);
+  const bounds = { x:350, y:0, width:1050, height:850 };
+  panel.view.setBounds(bounds);
+  assert.deepEqual(panel.view.getBounds(), bounds);
+  panel.view.setVisible(false);
+  assert.equal(panel.view.getVisible(), false);
+  panel.view.setVisible(true);
+  panel.view.setBounds({ ...bounds, x:400, width:950 });
+  assert.equal(panel.view.getBounds().width, 950);
+  const guest = panel.view.webContents;
+  try {
+    for (let i=0; i<60; i++) {
+      if (await guest.executeJavaScript('!!window.app?.map?._docLayer')) break;
+      if (i%10 === 9) console.log(await guest.executeJavaScript(`JSON.stringify({map:!!window.app?.map,canvas:document.querySelectorAll('canvas').length,dialog:document.querySelector('.jsdialog')?.id})`));
+      if (i===59) throw new Error('CODE document did not load');
+      await delay(400);
+    }
+    await delay(1000);
+    if (config.ext === 'xlsx') {
+      await guest.executeJavaScript(`window.app.map.sendUnoCommand('.uno:EnterString', {StringName:{type:'string',value:'40'}});void 0`);
+    } else if (config.ext === 'pptx') {
+      await guest.executeJavaScript(`window.app.map.sendUnoCommand('.uno:InsertPage');void 0`);
+    } else {
+      await guest.executeJavaScript(`window.app.map.sendUnoCommand('.uno:InsertText', {Text:{type:'string',value:'MentalokEdited'}});void 0`);
+    }
+    await delay(700);
+    await guest.executeJavaScript(`window.app.map.save(false,false);void 0`);
+    await delay(3000);
+  } finally { panel.dispose(); }
+  app.exit(0);
+}).catch(error => { console.error(error.message); app.exit(1); });

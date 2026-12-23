@@ -1,0 +1,9 @@
+/node_modules/
+/.preserved-node_modules/
+/dist/
+/shared/collabora/build/
+.mentalok-vite.json*
+.DS_Store
+.env*
+*.pem
+*.key

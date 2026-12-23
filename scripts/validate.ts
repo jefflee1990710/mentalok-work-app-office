@@ -1,0 +1,36 @@
+/** @module office/validate — check our own build with the public SDK before host validation. */
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { unzipSync, strFromU8 } from 'fflate';
+import { createWebAssetPaths, parseWebManifest } from '@mentalok.io/app-sdk/web-manifest';
+import { discoverWebSuite } from '@mentalok.io/app-sdk/web-suite';
+import { mentalokPackage, previewFormats, version } from '../package.json';
+
+export function validateOffice(file: string) {
+  const bytes = readFileSync(file);
+  assert(bytes.length <= 32 * 1024 * 1024);
+  const paths = createWebAssetPaths();
+  let count = 0, remaining = 128 * 1024 * 1024;
+  const files = unzipSync(bytes, { filter(entry) {
+    paths.add(entry.name);
+    remaining -= entry.originalSize;
+    assert(++count <= 4096 && remaining >= 0);
+    return true;
+  } });
+  paths.finish();
+  const json = (path: string) => JSON.parse(strFromU8(files[path]));
+  assert.deepEqual(json('mentalok-package.json'), { formatVersion: 1, ...mentalokPackage, version });
+  const apps = discoverWebSuite(Object.keys(files)).map(slug => {
+    const app = parseWebManifest(json(`${slug}/mentalok.json`));
+    assert.equal(app.id, `mentalok.${slug}`);
+    assert.equal(app.version, version);
+    assert.deepEqual(app.permissions, ['runtime', 'files']);
+    assert(files[`${slug}/${app.runtime.entry}`]?.length);
+    return app;
+  });
+  assert.deepEqual(apps.map(app => app.id), Object.keys(previewFormats).sort());
+  return { apps, digest: createHash('sha256').update(bytes).digest('hex') };
+}
+
+if (import.meta.main) console.log(validateOffice('dist/app.mentalokapp'));

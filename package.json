@@ -1,0 +1,42 @@
+{
+  "name": "mentalok-office",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "mentalokPackage": {
+    "id": "mentalok.office",
+    "name": "Work Office"
+  },
+  "previewFormats": {
+    "mentalok.workdoc": "docx",
+    "mentalok.worksheets": "xlsx",
+    "mentalok.workslides": "pptx"
+  },
+  "scripts": {
+    "build": "vite build && mentalok-pack",
+    "probe": "bun shared/probe.ts",
+    "source:unpack": "bun shared/source.ts",
+    "build:collabora": "bash shared/build-collabora.sh",
+    "inspect:upstream": "bun shared/upstream.ts",
+    "test": "bun test ./tests",
+    "typecheck": "tsc --noEmit",
+    "validate": "bun scripts/validate.ts",
+    "build:provider": "bun build runtime/preview.ts --target=bun --outfile=dist/provider.mjs"
+  },
+  "dependencies": {
+    "@e965/xlsx": "0.20.3",
+    "@mentalok.io/app-sdk": "0.5.0",
+    "@xmldom/xmldom": "^0.9.12",
+    "docx": "^9.16.2",
+    "pptxgenjs": "^4.0.1"
+  },
+  "devDependencies": {
+    "@mentalok.io/vite-plugin": "0.1.1",
+    "@types/bun": "^1.4.5",
+    "electron": "^45.6.1",
+    "fflate": "0.8.2",
+    "typescript": "5.9.3",
+    "vite": "8.4.1"
+  },
+  "license": "MIT"
+}

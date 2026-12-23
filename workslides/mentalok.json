@@ -1,0 +1,8 @@
+{
+  "sdkVersion": 2,
+  "id": "mentalok.workslides",
+  "name": "WorkSlides",
+  "version": "1.0.0",
+  "runtime": { "type": "web", "entry": "dist/index.html" },
+  "permissions": ["runtime", "files"]
+}

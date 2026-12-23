@@ -1,0 +1,84 @@
+/** @module tests/office-suite */
+import { expect, test } from 'bun:test';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { parseWebManifest } from '@mentalok.io/app-sdk/web-manifest';
+import { validateOffice } from '../scripts/validate.js';
+
+const root = resolve(import.meta.dir, '..');
+const json = (path: string) => JSON.parse(readFileSync(resolve(root, path), 'utf8'));
+const names = ['WorkDoc', 'WorkSheets', 'WorkSlides'];
+
+test('Office is a single private package with exactly three runtime and file-enabled web manifests', () => {
+  expect(existsSync(resolve(root, 'package.json'))).toBe(true);
+  const pkg = json('package.json');
+  expect(pkg.private).toBe(true);
+  expect(pkg.mentalokPackage).toEqual({ id: 'mentalok.office', name: 'Work Office' });
+  expect(existsSync(resolve(root, 'mentalok.json'))).toBe(false);
+  expect(readdirSync(root).filter(dir => existsSync(resolve(root, dir, 'mentalok.json'))).sort()).toEqual(['workdoc', 'worksheets', 'workslides']);
+  for (const name of names) {
+    const slug = name.toLowerCase();
+    expect(parseWebManifest(json(`${slug}/mentalok.json`))).toEqual({
+      sdkVersion: 2, id: `mentalok.${slug}`, name, version: pkg.version,
+      runtime: { type: 'web', entry: 'dist/index.html' }, permissions: ['runtime','files'],
+    });
+  }
+});
+
+test('Office package has three entries, shared SDK assets and no privileged provider code', async () => {
+  const result = Bun.spawnSync([process.execPath, 'run', 'build'], { cwd: root });
+  expect(result.exitCode).toBe(0);
+  const archive = validateOffice(resolve(root,'dist/app.mentalokapp'));
+  expect(archive.apps.map(app=>app.name)).toEqual(names);
+  const { unzipSync } = await import('fflate');
+  const files = unzipSync(readFileSync(resolve(root,'dist/app.mentalokapp')));
+  expect(Object.keys(files).some(key=>key.startsWith('shared/assets/'))).toBe(true);
+  for (const bytes of Object.values(files)) expect(new TextDecoder().decode(bytes)).not.toMatch(/child_process|collabora\/code|access_token/);
+},15000);
+
+test('in-memory Vite probe emits three private HTML paths and just one shared COWASM adapter', async () => {
+  const probe = resolve(root, 'shared/probe.ts');
+  expect(existsSync(probe)).toBe(true);
+  const { probeLayout } = await import(probe);
+  const files: Map<string, string> = await probeLayout();
+  expect([...files.keys()].filter(path => path.endsWith('.html')).sort()).toEqual([
+    'workdoc/dist/index.html', 'worksheets/dist/index.html', 'workslides/dist/index.html',
+  ]);
+  const adapters = [...files].filter(([, content]) => content.includes('OFFICE_FORMAT'));
+  expect(adapters).toHaveLength(1);
+  expect(adapters[0][0]).toStartWith('shared/assets/');
+  for (const name of names) {
+    const html = files.get(`${name.toLowerCase()}/dist/index.html`)!;
+    expect(html).toContain(`<title>${name}</title>`);
+    expect(html).toContain('/shared/assets/');
+    expect(html).not.toMatch(/https?:|<iframe/);
+  }
+}, 15000);
+
+test('preflight rejects an unpinned checkout before inspecting runtime artifacts', async () => {
+  const path = resolve(root, 'shared/upstream.ts');
+  expect(existsSync(path)).toBe(true);
+  const { inspectUpstream, revision } = await import(path);
+  expect(revision).toBe('d373789284d6d980f7bdbe7ad636e9fffeb2d973');
+  expect(() => inspectUpstream(root)).toThrow('OFFICE_UPSTREAM');
+});
+
+test('local COWASM launch copies bytes to a fixed MEMFS path, never a URL or caller path', async () => {
+  const adapter = resolve(root, 'shared/cowasm.ts');
+  expect(existsSync(adapter)).toBe(true);
+  const { prepareLocalDocument } = await import(adapter);
+  for (const ext of ['docx', 'xlsx', 'pptx']) {
+    const bytes = Uint8Array.of(1, 2, 3);
+    const launch = prepareLocalDocument(ext, `報告.${ext.toUpperCase()}`, bytes);
+    bytes.fill(0);
+    const path = `/work.${ext}`;
+    expect(launch.arguments).toEqual(['local', path]);
+    expect(launch.search).toBe(`?file_path=%2Fwork.${ext}`);
+    const fs = new Map<string, Uint8Array>();
+    launch.preRun({ FS: { writeFile: fs.set.bind(fs) } });
+    expect(fs.get(path)).toEqual(Uint8Array.of(1, 2, 3));
+  }
+  for (const name of ['file.xlsx', 'https://example.com/x.docx', '../x.docx', 'x.docx?WOPISrc=a']) {
+    expect(() => prepareLocalDocument('docx', name, Uint8Array.of(1))).toThrow('OFFICE_FORMAT');
+  }
+});
