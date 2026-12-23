@@ -1,6 +1,11 @@
 /** @module office/runtime/preview — development only, synthetic documents, no workspace mounts. */
 import { execFileSync } from 'node:child_process';
-import { sample } from './samples.js';
+import { blank, sample } from './samples.js';
+import { startOffice } from './standalone.js';
+
+// The host copies this bundle into a temporary directory. Pin the asset root at build time.
+declare const OFFICE_WASM_ROOT:string;
+export function useLocalWasm(ext:Format) { return ext !== 'pptx'; }
 import { probeOffice, withOfficeCopy } from './local.js';
 import type { RuntimePanel } from '@mentalok.io/app-sdk/runtime';
 import { checkCopy } from '../shared/documents.js';
@@ -55,17 +60,25 @@ if (import.meta.main) {
     if (line.done) throw Error('Host closed');
     return line.value;
   };
-  const copy = process.argv[4] === 'copy' ? {
-    bytes:Buffer.from(await read(),'base64'),
+  const existing = process.argv[4] === 'copy';
+  const output = existing ? {} : {newName:`document.${ext}`};
+  const copy = {
+    bytes:existing ? Buffer.from(await read(),'base64') : await blank(ext),
     async save(bytes:Uint8Array) {
       checkCopy(bytes);
       process.stdout.write(Buffer.from(bytes).toString('base64')+'\n');
       if (await read() !== 'ok') throw Error('Save failed');
     },
-  } : undefined;
-  if (copy) checkCopy(copy.bytes);
-  await previewDocument(ext, async (editor, source, token) => {
-    process.stdout.write(JSON.stringify(editorFrame(editor,source,token)) + '\n');
-    await closed;
-  },port,copy);
+  };
+  checkCopy(copy.bytes);
+  if (useLocalWasm(ext) && typeof OFFICE_WASM_ROOT !== 'undefined') {
+    const app=startOffice(OFFICE_WASM_ROOT,port,ext,copy.bytes,copy.save);
+    process.stdout.write(JSON.stringify({path:app.path,...output}) + '\n');
+    try { await closed; } finally { await app.server.stop(true); }
+  } else {
+    await previewDocument(ext, async (editor, source, token) => {
+      process.stdout.write(JSON.stringify({...editorFrame(editor,source,token),...output}) + '\n');
+      await closed;
+    },port,copy);
+  }
 }

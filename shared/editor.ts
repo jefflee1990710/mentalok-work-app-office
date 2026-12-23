@@ -1,7 +1,9 @@
 /** @module office/editor — only picker capabilities cross the SDK boundary. */
+import { onLifecycle } from '@mentalok.io/app-sdk/web';
 import { runtime } from '@mentalok.io/app-sdk/runtime';
 import { files } from '@mentalok.io/app-sdk/files';
-import { checkName } from './documents.js';
+import { checkName, openCopy } from './documents.js';
+import { showTextEditor } from './text-editor.js';
 
 export function mountEditor(format:'docx'|'xlsx'|'pptx') {
   const open = document.createElement('button');
@@ -9,10 +11,27 @@ export function mountEditor(format:'docx'|'xlsx'|'pptx') {
   const status = document.createElement('p');
   status.setAttribute('role','status');
   open.textContent = `開啟 .${format} 並選擇新副本位置（僅限測試文件）`;
-  sample.textContent = '試用範例（不儲存）';
-  document.body.append(open,sample,status);
+  sample.textContent = `新增空白 .${format}`;
+  const ai=document.createElement('button');
+  ai.textContent=`AI 文字編輯 .${format}（分享選取內容）`;
+  // The host grants runtime access only after the first visible event.
+  const unsubscribe = onLifecycle(state => {
+    if (state !== 'visible') return;
+    unsubscribe();
+    void start(true);
+  });
+  const enable=()=>{ open.disabled=sample.disabled=ai.disabled=false; };
+  ai.onclick=async()=>{
+    open.disabled=sample.disabled=ai.disabled=true;
+    status.textContent='';
+    try {
+      const bytes=await openCopy(format);
+      if(bytes)showTextEditor(format,bytes,enable);
+      else enable();
+    } catch { enable(); status.textContent='無法讀取可編輯文字，請檢查格式、大小或改用完整編輯器。'; }
+  };
   async function start(example:boolean) {
-    open.disabled = sample.disabled = true;
+    open.disabled = sample.disabled = ai.disabled = true;
     status.textContent = '';
     try {
       if (example) return await runtime.start();
@@ -31,7 +50,11 @@ export function mountEditor(format:'docx'|'xlsx'|'pptx') {
         throw error;
       }
     } catch { status.textContent = '無法啟動。請檢查格式、8 MiB 大小限制、未使用的新檔名及 Runtime 授權。'; }
-    finally { open.disabled = sample.disabled = false; }
+    finally {
+      // Keep the file and AI actions available on failure or after leaving the editor.
+      document.body.append(open,sample,ai,status);
+      enable();
+    }
   }
   open.onclick = () => void start(false);
   sample.onclick = () => void start(true);

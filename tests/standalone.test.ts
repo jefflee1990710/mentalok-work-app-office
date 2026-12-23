@@ -4,7 +4,15 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startOffice } from '../runtime/standalone.js';
-import { sample } from '../runtime/samples.js';
+import { blank, sample } from '../runtime/samples.js';
+import { unzipSync, strFromU8 } from 'fflate';
+
+test('icon launches use empty OOXML documents, not smoke fixtures', async()=>{
+  const xml=async (ext:'docx'|'xlsx'|'pptx',path:string)=>strFromU8(unzipSync(await blank(ext))[path]!);
+  expect(await xml('docx','word/document.xml')).not.toMatch(/<w:t[ >]/);
+  expect(await xml('xlsx','xl/worksheets/sheet1.xml')).not.toMatch(/<c[ >]/);
+  expect(await xml('pptx','ppt/slides/slide1.xml')).not.toContain('<a:t>');
+});
 import { webFiles } from '../scripts/build-standalone.js';
 
 test('host-only output cannot be packaged as a standalone suite',()=>{
@@ -26,10 +34,17 @@ for (const ext of ['docx','xlsx','pptx'] as const) test(`local ${ext} opens one 
     const app=startOffice(root,0,ext,input,async bytes=>{ saved=bytes; });
     try {
       const url=new URL(app.path,app.server.url);
+      expect(url.searchParams.get('startreadonly')).toBe('false');
       const file=new URL('work.'+ext,url);
       const html=await fetch(url);
       expect(html.headers.get('Cross-Origin-Embedder-Policy')).toBe('require-corp');
-      expect(await html.text()).toContain('collabSaveToServer');
+      const bridge=(await html.text()).split('<script>')[1]!.split('</script>')[0]!;
+      expect(bridge).toContain('collabSaveToServer');
+      // Emscripten installs its exports on the original global Module object.
+      const options={arguments:['local','example']};
+      const launch=new Function('createOnlineModule','location','globalThis',`${bridge};return createOnlineModule;`);
+      expect(launch((value:unknown)=>value,url,{})(options)).toBe(options);
+      expect(options.arguments).toEqual(['collab',file.href]);
       expect((await fetch(new URL('/work.'+ext,url))).status).toBe(404);
       expect((await fetch(new URL('online.js',url))).status).toBe(200);
       expect(Buffer.from(await (await fetch(file)).arrayBuffer()).equals(Buffer.from(input))).toBe(true);

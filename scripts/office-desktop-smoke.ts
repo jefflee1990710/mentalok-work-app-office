@@ -31,7 +31,7 @@ async function run(require:NodeRequire) {
     await until(() => js(`!!${button}`));
     await js(`${button}.click()`);
     const entry = await until(()=>webContents.getAllWebContents().find(c=>c.getURL().startsWith('mentalok-app:') && !c.isLoadingMainFrame() && c.getTitle() === name));
-    await until(()=>entry!.executeJavaScript(`!!document.querySelector('button') && !document.hidden`));
+    // The launcher click alone must open the blank document, without a picker.
     const ext = name === 'WorkDoc' ? 'docx' : name === 'WorkSheets' ? 'xlsx' : 'pptx';
     const input = `${process.env.TEST_PROFILE}/input.${ext}`;
     const output = `${process.env.TEST_PROFILE}/output.${ext}`;
@@ -40,17 +40,38 @@ async function run(require:NodeRequire) {
     const {BrowserWindow} = require('electron');
     const win = BrowserWindow.getAllWindows().find((w:Electron.BrowserWindow)=>w.isVisible());
     win?.focus();
-    await until(()=>{ entry!.focus(); return entry!.isFocused(); });
-    await entry!.executeJavaScript(`document.querySelector('button').click()`);
-    const guest = await until(() => webContents.getAllWebContents().find(c => c.getURL().includes('/cool.html?WOPISrc=') && !c.isLoadingMainFrame() && !c.isDestroyed()));
+    if (process.env.TEST_COPY) {
+      const initial = await until(()=>webContents.getAllWebContents().find(c=>c.getURL().includes('/cool.html?') && !c.isLoadingMainFrame()));
+      await until(()=>initial!.executeJavaScript('!!window.app?.map?._docLayer'));
+      dialog.showMessageBoxSync = () => 1;
+      initial!.sendInputEvent({type:'keyDown',keyCode:'O',modifiers:['control']});
+      await until(()=>{ entry!.focus(); return initial!.isDestroyed() && entry!.isFocused(); });
+      await entry!.executeJavaScript(`document.querySelector('button').click()`);
+    }
+    const query = ext === 'pptx' ? '/cool.html?WOPISrc=' : `/cool.html?file_path=work.${ext}`;
+    const guest = await until(() => webContents.getAllWebContents().find(c => !c.isDestroyed() && c.getURL().includes(query) && !c.isLoadingMainFrame()));
     await until(() => guest!.executeJavaScript('!!window.app?.map?._docLayer'));
     assert(await guest!.executeJavaScript('typeof mentalok === "undefined" && typeof require === "undefined"'));
     assert(!guest!.getURL().includes('access_token'));
     console.log(name,await guest!.executeJavaScript('[document.hidden,innerWidth,innerHeight]'));
     await until(() => guest!.executeJavaScript('!document.hidden && innerWidth>100 && innerHeight>100'));
-    const edit = ext === 'docx' ? ['.uno:InsertText',{Text:{type:'string',value:'MentalokEdited'}}] : ext === 'xlsx' ? ['.uno:EnterString',{StringName:{type:'string',value:'40'}}] : ['.uno:InsertPage'];
+    await until(()=>guest!.executeJavaScript('window.app.map.isEditMode()'));
+    await until(()=>{ guest!.focus(); return guest!.isFocused(); });
+    if (ext === 'docx') {
+      await until(()=>guest!.executeJavaScript(`document.querySelector('#toolbar-up')?.offsetHeight > 30`));
+      console.log('Ribbon',await guest!.executeJavaScript(`Array.from(document.querySelectorAll('[id*="bold"]')).map(b=>[b.id,b.offsetHeight])`));
+    }
     await new Promise(resolve=>setTimeout(resolve,1500));
-    await guest!.executeJavaScript(`window.app.map.sendUnoCommand(...${JSON.stringify(edit)});void 0`);
+    if (ext === 'pptx') await guest!.executeJavaScript(`window.app.map.sendUnoCommand('.uno:InsertPage');void 0`);
+    else {
+      await guest!.executeJavaScript('window.app.map.focus();void 0');
+      await guest!.insertText(ext === 'docx' ? 'MentalokEdited' : '40');
+      if (ext === 'xlsx') {
+        await new Promise(resolve=>setTimeout(resolve,500));
+        guest!.sendInputEvent({type:'keyDown',keyCode:'Enter'});
+        guest!.sendInputEvent({type:'keyUp',keyCode:'Enter'});
+      }
+    }
     await new Promise(resolve=>setTimeout(resolve,800));
     await guest!.executeJavaScript('window.app.map.save(false,false);void 0');
     await until(()=>require('node:fs').existsSync(output));
@@ -79,7 +100,7 @@ try {
   const archive = validateOffice(file);
   // Keep the public CLI approval interactive and isolated from installed apps.
   const install = Bun.spawn([process.env.MENTALOK_CLI || 'mentalok', 'app', 'install', file], {
-    cwd: workspace, stdin: 'inherit', stdout: 'inherit', stderr: 'inherit',
+    cwd: workspace, env:{...process.env}, stdin: 'inherit', stdout: 'inherit', stderr: 'inherit',
   });
   if (await install.exited) throw Error('Office installation not approved');
   const bundle = resolve('dist/provider.mjs');
@@ -97,7 +118,7 @@ try {
   writeFileSync(entry,`(${run.toString()})(require).catch(e=>{console.error(e.message);require('electron').app.exit(1)})`);
   const apps = ['WorkDoc','WorkSheets','WorkSlides'];
   for (const names of process.argv.includes('--isolated') ? apps : [apps.join(',')]) {
-  const child = Bun.spawn([require('electron'),entry], { stdout:'inherit', stderr:'inherit', env:{ TEST_APPS:names,
+  const child = Bun.spawn([require('electron'),entry], { stdout:'inherit', stderr:'inherit', env:{ TEST_APPS:names, TEST_COPY:process.argv.includes('--copy')?'1':'',
     PATH:process.env.PATH, HOME:homedir(), TMPDIR:tmpdir(), TEST_PROFILE:root,
     MENTALOK_CONFIG_DIR:process.env.MENTALOK_CONFIG_DIR, MENTALOK_WORKSPACE:workspace, MENTALOK_BUN:process.execPath,
     MENTALOK_DESKTOP_DEV:'1', MENTALOK_RUNTIME_PROVIDERS:JSON.stringify(providers), MENTALOK_SOURCE_ROOT:resolve(desktop), MAIN:resolve(desktop,'dist/desktop/main.cjs'),
@@ -110,8 +131,15 @@ try {
     assert(originals.get(ext)!.equals(await Bun.file(join(root,`input.${ext}`)).bytes()));
     const saved = Buffer.from(await Bun.file(join(root,`output.${ext}`)).arrayBuffer());
     const zip = CFB.read(saved,{type:'buffer'});
-    if (ext === 'docx') assert(Buffer.from(CFB.find(zip,'/word/document.xml')!.content).toString().includes('MentalokEdited'));
-    if (ext === 'xlsx') assert.equal(read(saved).Sheets.Smoke!.C1.v,42);
+    if (ext === 'docx') {
+      const text=Buffer.from(CFB.find(zip,'/word/document.xml')!.content).toString().replace(/<[^>]+>/g,'');
+      assert(text.includes('MentalokEdited'),`Saved text: ${text}`);
+    }
+    if (ext === 'xlsx') {
+      const sheets = read(saved).Sheets;
+      if (process.argv.includes('--copy')) assert.equal(sheets.Smoke!.C1.v,42);
+      else assert.equal(Number(sheets.Sheet1!.A1.v),40);
+    }
     if (ext === 'pptx') assert(CFB.find(zip,'/ppt/slides/slide2.xml'));
     console.log('PASS unchanged source and saved edit',ext);
   }

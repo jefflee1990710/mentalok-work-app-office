@@ -3,6 +3,18 @@ import { Document, Packer, Paragraph } from 'docx';
 import { utils, write } from '@e965/xlsx';
 import PptxGenJS from 'pptxgenjs';
 
+export async function blank(ext:'docx'|'xlsx'|'pptx') {
+  if (ext === 'docx') return Packer.toBuffer(new Document({sections:[{children:[new Paragraph({})]}]}));
+  if (ext === 'xlsx') {
+    const book = utils.book_new();
+    utils.book_append_sheet(book,utils.aoa_to_sheet([]),'Sheet1');
+    return new Uint8Array(write(book,{bookType:'xlsx',type:'buffer'}));
+  }
+  const slides = new PptxGenJS();
+  slides.addSlide();
+  return new Uint8Array(await slides.write({outputType:'arraybuffer'}) as ArrayBuffer);
+}
+
 export async function sample(ext:'docx'|'xlsx'|'pptx') {
   if (ext === 'docx') return Packer.toBuffer(new Document({ sections:[{ children:[new Paragraph('Work 文件')] }] }));
   if (ext === 'xlsx') {

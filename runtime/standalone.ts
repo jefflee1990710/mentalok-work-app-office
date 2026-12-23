@@ -4,14 +4,15 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { previewFormats } from '../package.json';
 import { checkCopy } from '../shared/documents.js';
-import { sample } from './samples.js';
+import { blank } from './samples.js';
 
 type Format = 'docx'|'xlsx'|'pptx';
 export function startOffice(root:string,port:number,format:Format,input:Uint8Array,save?:(bytes:Uint8Array)=>Promise<void>) {
   checkCopy(input);
   const base = `/${crypto.randomUUID()}/`;
   const name = `work.${format}`;
-  const path = `${base}cool.html?file_path=${name}`;
+  // Opt out of the WASM viewer default without overriding document locks.
+  const path = `${base}cool.html?file_path=${name}&startreadonly=false`;
   // The upstream local mode does not populate tempFile, so it cannot return saved bytes.
   const bridge = `<script>
     const loadOffice = createOnlineModule;
@@ -25,7 +26,11 @@ export function startOffice(root:string,port:number,format:Format,input:Uint8Arr
         error.style='position:fixed;top:0;left:0;z-index:2147483647;background:white;color:darkred';
         error.textContent='未能儲存副本，請勿關閉文件。'; document.body.append(error); });
     };
-    createOnlineModule = options => loadOffice({...options, arguments:['collab',location.origin+'${base}${name}']});
+    // Keep the same Module object so the page sees Emscripten's native exports.
+    createOnlineModule = options => {
+      options.arguments = ['collab',location.origin+'${base}${name}'];
+      return loadOffice(options);
+    };
   </script>`;
   const html = readFileSync(join(root,'cool.html'),'utf8');
   const marker = /<script\b[^>]*src=["'](?:\.\/)?online\.js["'][^>]*><\/script>/i;
@@ -72,10 +77,10 @@ if(import.meta.main) {
   const lines=createInterface({input:process.stdin});
   const stream=lines[Symbol.asyncIterator]();
   lines.once('close',()=>process.exit(0));
-  const input=mode ? Buffer.from((await stream.next()).value ?? '','base64') : await sample(ext);
-  const app=startOffice(join(dirname(process.execPath),'web'),port,ext,input,mode ? async bytes=>{
+  const input=mode ? Buffer.from((await stream.next()).value ?? '','base64') : await blank(ext);
+  const app=startOffice(join(dirname(process.execPath),'web'),port,ext,input,async bytes=>{
     process.stdout.write(Buffer.from(bytes).toString('base64')+'\n');
     if ((await stream.next()).value!=='ok') throw Error('Save failed');
-  }:undefined);
-  process.stdout.write(JSON.stringify({path:app.path})+'\n');
+  });
+  process.stdout.write(JSON.stringify({path:app.path,newName:mode ? undefined : `document.${ext}`})+'\n');
 }

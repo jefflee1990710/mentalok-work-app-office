@@ -42,6 +42,10 @@ app.whenReady().then(async () => {
       await delay(400);
     }
     await delay(1000);
+    assert.ok(await guest.executeJavaScript('window.app.map.isEditMode()'), 'Expected editing mode on open');
+    if (config.ext === 'docx' && !config.frame.form) {
+      assert.ok(await guest.executeJavaScript(`document.querySelector('#toolbar-up [id^="home-bold"][id$="-button"]')?.offsetHeight > 0`), 'Missing Writer formatting toolbar');
+    }
     if (config.ext === 'xlsx') {
       await guest.executeJavaScript(`window.app.map.sendUnoCommand('.uno:EnterString', {StringName:{type:'string',value:'40'}});void 0`);
     } else if (config.ext === 'pptx') {

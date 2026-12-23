@@ -25,7 +25,10 @@ export function validateOffice(file: string) {
     const app = parseWebManifest(json(`${slug}/mentalok.json`));
     assert.equal(app.id, `mentalok.${slug}`);
     assert.equal(app.version, version);
-    assert.deepEqual(app.permissions, ['runtime', 'files']);
+    assert.deepEqual(app.permissions, ['runtime', 'files', 'workflow', 'agent.tools']);
+    assert.deepEqual(app.tools?.map(t=>t.name), ['active_document','selection','edit_selection','save_copy']);
+    assert.equal(json(`${slug}/dist/automation.json`).toolContext,'active-view');
+    assert(files[`${slug}/dist/automation.js`]?.length);
     assert(files[`${slug}/${app.runtime.entry}`]?.length);
     return app;
   });

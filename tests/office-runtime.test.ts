@@ -12,6 +12,14 @@ test('failed save never acknowledges or advances WOPI version', async () => {
   },'local',async () => { throw Error('conflict'); });
 });
 
+import { useLocalWasm } from '../runtime/preview.js';
+
+test('development provider routes slides to prebuilt CODE, never to the incompatible nightly', () => {
+  expect(useLocalWasm('docx')).toBe(true);
+  expect(useLocalWasm('xlsx')).toBe(true);
+  expect(useLocalWasm('pptx')).toBe(false);
+});
+
 const formats = ['docx', 'xlsx', 'pptx'];
 test('native probe resolves all three edit actions and stops the service even on invalid discovery', async () => {
   for (const path of ['/browser/hash/cool.html?', '//outside.invalid/browser/hash/cool.html?']) {

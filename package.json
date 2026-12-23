@@ -22,7 +22,7 @@
     "typecheck": "tsc --noEmit",
     "validate": "bun scripts/validate.ts",
     "build:standalone": "bun scripts/build-standalone.ts",
-    "build:provider": "bun build runtime/preview.ts --target=bun --outfile=dist/provider.mjs"
+    "build:provider": "bun scripts/build-provider.ts"
   },
   "dependencies": {
     "@e965/xlsx": "0.20.3",

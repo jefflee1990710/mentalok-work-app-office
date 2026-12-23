@@ -29,7 +29,7 @@ export function webFiles(root:string) {
   return {files,expanded};
 }
 if(import.meta.main) {
-  const web=process.argv.includes('--host-only') ? null : webFiles('shared/collabora/build/online/browser/dist');
+  const web=process.argv.includes('--host-only') ? null : webFiles('shared/collabora/build/prebuilt/wasm');
   for (const platform of platforms) {
     const entry='office-provider'+(platform.startsWith('win32')?'.exe':'');
     const outfile=`dist/runtime/${platform}/${entry}`;

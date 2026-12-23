@@ -10,7 +10,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strict as assert } from 'node:assert';
 
-async function exercise(ext:string, editor:string, source:string, token:string) {
+import { startOffice } from '../runtime/standalone.js';
+import { sample } from '../runtime/samples.js';
+
+async function exerciseStandalone(ext:'docx'|'xlsx'|'pptx') {
+  let saved:Uint8Array | undefined;
+  const {server,path}=startOffice('shared/collabora/build/prebuilt/wasm',0,ext,await sample(ext),async bytes=>{ saved=bytes; });
+  try {
+    await exercise(ext,`http://127.0.0.1:${server.port}${path}`);
+    assert.ok(saved,`${ext}: no saved copy`);
+    return saved;
+  } finally { server.stop(true); }
+}
+
+async function exercise(ext:string, editor:string, source?:string, token?:string) {
   const root = mkdtempSync(join(tmpdir(),'office-panel-'));
   try {
     const entry=join(root,'panel.cjs');
@@ -18,14 +31,14 @@ async function exercise(ext:string, editor:string, source:string, token:string) 
     const child = Bun.spawn([require('electron'), `--user-data-dir=${root}/profile`, entry], {
       stdin:'pipe', stdout:'inherit', stderr:'inherit', timeout:45000,
     });
-    child.stdin.write(JSON.stringify({ ext, port:Number(new URL(editor).port), frame:editorFrame(editor,source,token) }));
+    child.stdin.write(JSON.stringify({ ext, port:Number(new URL(editor).port), frame:source && token ? editorFrame(editor,source,token) : {path:new URL(editor).pathname+new URL(editor).search} }));
     child.stdin.end();
     assert.equal(await child.exited, 0);
   } finally { rmSync(root, { recursive:true, force:true }); }
 }
 
-for (const ext of ['pptx','xlsx','docx'] as const) {
-  const saved = await previewDocument(ext, async (editor, source, token, bytes) => {
+for (const ext of ['docx','xlsx','pptx'] as const) {
+  const saved = process.argv.includes('--standalone') ? await exerciseStandalone(ext) : await previewDocument(ext, async (editor, source, token, bytes) => {
     const origin = new URL(editor).origin;
     const body = new FormData();
     body.append('data', new Blob([new Uint8Array(bytes)]), `sample.${ext}`);
