@@ -1,8 +1,6 @@
 /** @module office/runtime/preview — development only, synthetic documents, no workspace mounts. */
 import { execFileSync } from 'node:child_process';
-import { Document, Packer, Paragraph } from 'docx';
-import { utils, write } from '@e965/xlsx';
-import PptxGenJS from 'pptxgenjs';
+import { sample } from './samples.js';
 import { probeOffice, withOfficeCopy } from './local.js';
 import type { RuntimePanel } from '@mentalok.io/app-sdk/runtime';
 import { checkCopy } from '../shared/documents.js';
@@ -20,17 +18,7 @@ export function editorFrame(editor:string, source:string, token:string):RuntimeP
 const image = 'collabora/code@sha256:f3e417a69164b60ac54e20f5349aef998a56104f46c15685466aadfd43dee6bd';
 const docker = (...args:string[]) => execFileSync('docker', ['--context','colima', ...args], { encoding:'utf8', timeout:20000 }).trim();
 type Format = 'docx' | 'xlsx' | 'pptx';
-export async function sample(ext:Format) {
-  if (ext === 'docx') return Packer.toBuffer(new Document({ sections:[{ children:[new Paragraph('Work 文件')] }] }));
-  if (ext === 'xlsx') {
-    const book = utils.book_new();
-    utils.book_append_sheet(book, utils.aoa_to_sheet([[1, 2, { t:'n', f:'SUM(A1:B1)', v:3 }]]), 'Smoke');
-    return new Uint8Array(write(book, { bookType:'xlsx', type:'buffer' }));
-  }
-  const slides = new PptxGenJS();
-  slides.addSlide().addText('Work Slides', { x:1, y:1, w:5, h:1 });
-  return new Uint8Array(await slides.write({ outputType:'arraybuffer' }) as ArrayBuffer);
-}
+export { sample };
 
 export async function previewDocument(ext:Format, edit:(editor:string, source:string, token:string, bytes:Uint8Array) => Promise<void>, port?:number,
   copy?:{bytes:Uint8Array;save:(bytes:Uint8Array)=>Promise<void>}) {

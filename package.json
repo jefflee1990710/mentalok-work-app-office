@@ -21,6 +21,7 @@
     "test": "bun test ./tests",
     "typecheck": "tsc --noEmit",
     "validate": "bun scripts/validate.ts",
+    "build:standalone": "bun scripts/build-standalone.ts",
     "build:provider": "bun build runtime/preview.ts --target=bun --outfile=dist/provider.mjs"
   },
   "dependencies": {

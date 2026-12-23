@@ -1,0 +1,57 @@
+name: Office WorkApp
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: 22 }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with: { bun-version: 1.3.14 }
+      - run: npm ci && npm run typecheck && npm run build && npm test && npm run validate
+      - run: npm run build:standalone -- --host-only
+  # Only an approved tag can use the isolated, pre-provisioned offline toolchain.
+  engine:
+    needs: test
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.OFFICE_DISTRIBUTION_APPROVED == 'true'
+    environment: office-build
+    runs-on: [self-hosted, collabora-offline]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false }
+      - run: npm ci --offline && npm run build && npm run validate && npm run source:unpack
+      - run: npm run build:collabora && npm run build:standalone
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: office
+          if-no-files-found: error
+          path: |
+            dist/app.mentalokapp
+            dist/office-*.zip
+  release:
+    needs: engine
+    runs-on: ubuntu-latest
+    environment: release
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with: { bun-version: 1.3.14 }
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: { name: office, path: dist }
+      - run: bun scripts/release.ts
+        env:
+          WORKAPP_SIGNING_KEY: ${{ secrets.WORKAPP_SIGNING_KEY }}
+          RUNTIME_SIGNING_KEY: ${{ secrets.RUNTIME_SIGNING_KEY }}
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes dist/app.mentalokapp dist/office-*.zip dist/SHA256SUMS dist/workapp-v1.json
+        env:
+          GH_TOKEN: ${{ github.token }}
