@@ -52,6 +52,7 @@ app.whenReady().then(async () => {
     }
     await delay(1000);
     assert.ok(await guest.executeJavaScript('window.app.map.isEditMode()'), 'Expected editing mode on open');
+    assert.ok(await guest.executeJavaScript('window.enableOnboardingTour === false && !window.app.onboardingTour?.isRunning()'), 'Unexpected startup tour');
     if (config.ext === 'docx' && !config.frame.form) {
       assert.ok(await guest.executeJavaScript(`document.querySelector('#toolbar-up [id^="home-bold"][id$="-button"]')?.offsetHeight > 0`), 'Missing Writer formatting toolbar');
     }

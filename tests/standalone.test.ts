@@ -43,7 +43,10 @@ for (const ext of ['docx','xlsx','pptx'] as const) test(`local ${ext} opens one 
       // Emscripten installs its exports on the original global Module object.
       const options={arguments:['local','example']};
       const launch=new Function('createOnlineModule','location','globalThis',`${bridge};return createOnlineModule;`);
-      expect(launch((value:unknown)=>value,url,{})(options)).toBe(options);
+      const page=Object.assign(new EventTarget(),{enableOnboardingTour:true});
+      expect(launch((value:unknown)=>value,url,page)(options)).toBe(options);
+      page.dispatchEvent(new Event('DOMContentLoaded'));
+      expect(page.enableOnboardingTour).toBe(false);
       expect(options.arguments).toEqual(['collab',file.href]);
       expect((await fetch(new URL('/work.'+ext,url))).status).toBe(404);
       expect((await fetch(new URL('online.js',url))).status).toBe(200);
