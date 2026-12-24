@@ -26,14 +26,22 @@ export async function probeLayout() {
   });
   if (Array.isArray(result) || !('output' in result)) throw Error('OFFICE_BUILD_OUTPUT');
   const files = new Map<string, string>();
+  // All three launchers use the same editor chrome.
+  let styles = '';
+  for (const asset of result.output) {
+    if (asset.type !== 'asset') continue;
+    if (!asset.fileName.endsWith('.css')) throw Error('OFFICE_UNEXPECTED_ASSET');
+    files.set(asset.fileName, typeof asset.source === 'string' ? asset.source : new TextDecoder().decode(asset.source));
+    styles += `<link rel="stylesheet" href="/${asset.fileName}">`;
+  }
   for (const chunk of result.output) {
-    if (chunk.type !== 'chunk') throw Error('OFFICE_UNEXPECTED_ASSET');
+    if (chunk.type !== 'chunk') continue;
     files.set(chunk.fileName, chunk.code);
     if (!chunk.isEntry) continue;
     const slug = chunk.name;
     const { name } = JSON.parse(readFileSync(resolve(root, slug, 'mentalok.json'), 'utf8'));
     const preload = chunk.imports.map(path => `<link rel="modulepreload" href="/${path}">`).join('');
-    files.set(`${slug}/dist/index.html`, `<!doctype html><meta charset="utf-8"><title>${name}</title>${preload}<script type="module" src="./entry.js"></script>`);
+    files.set(`${slug}/dist/index.html`, `<!doctype html><meta charset="utf-8"><title>${name}</title>${styles}${preload}<script type="module" src="./entry.js"></script>`);
   }
   return files;
 }

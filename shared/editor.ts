@@ -1,11 +1,20 @@
 /** @module office/editor — only picker capabilities cross the SDK boundary. */
-import { onLifecycle } from '@mentalok.io/app-sdk/web';
+import { getTheme, onThemeChange, onLifecycle } from '@mentalok.io/app-sdk/web';
+import './editor.css';
+import { launchError } from './launch-error.js';
 import { runtime } from '@mentalok.io/app-sdk/runtime';
 import { files } from '@mentalok.io/app-sdk/files';
 import { checkName, openCopy } from './documents.js';
 import { showTextEditor } from './text-editor.js';
 
 export function mountEditor(format:'docx'|'xlsx'|'pptx') {
+  // Keep the legacy SDK fallback from overwriting a live host theme.
+  const theme = (value:string) => {
+    const root = document.documentElement;
+    if (!root.dataset.mentalokTheme) root.style.colorScheme = value;
+  };
+  void getTheme().then(theme);
+  onThemeChange(theme);
   const open = document.createElement('button');
   const sample = document.createElement('button');
   const status = document.createElement('p');
@@ -49,7 +58,7 @@ export function mountEditor(format:'docx'|'xlsx'|'pptx') {
         await Promise.allSettled([files.close(input),output && files.close(output)]);
         throw error;
       }
-    } catch { status.textContent = '無法啟動。請檢查格式、8 MiB 大小限制、未使用的新檔名及 Runtime 授權。'; }
+    } catch (error) { status.textContent = launchError(example,error); }
     finally {
       // Keep the file and AI actions available on failure or after leaving the editor.
       document.body.append(open,sample,ai,status);

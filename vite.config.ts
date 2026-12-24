@@ -8,7 +8,8 @@ import { officeSkills } from './scripts/skills.js';
 const { previewFormats } = pkg;
 
 // Suite builds disable publicDir. Each member needs a private, immutable worker.
-export default defineConfig({ plugins:[mentalok(), {
+// Preserve light-dark() so the old SDK scheme wins over the OS preference.
+export default defineConfig({ build:{cssTarget:'chrome123'}, plugins:[mentalok(), {
   name:'office-automation', apply:'build',
   generateBundle(){
     for (const id of Object.keys(previewFormats)) {

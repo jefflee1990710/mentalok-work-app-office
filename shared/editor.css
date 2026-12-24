@@ -1,0 +1,33 @@
+/* @module office/editor — launcher and AI controls only; the document runtime is separate. */
+:root {
+  color-scheme: light dark;
+  --line: var(--mentalok-border, light-dark(#e4e4e9, #39393f));
+  --accent: var(--mentalok-accent, light-dark(#4149ce, #abb2ff));
+  --surface: var(--mentalok-surface, light-dark(#f6f6f8, #1d1d21));
+  font: 14px/1.6 var(--mentalok-font-family, system-ui, sans-serif);
+  color: var(--mentalok-text, light-dark(#17171a, #f5f5f7));
+  background: var(--mentalok-background, light-dark(#fff, #141416));
+}
+body { margin: 16px; }
+button, select {
+  font: inherit;
+  color: inherit;
+  background: var(--mentalok-surface-raised, var(--surface));
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 5px 10px;
+  margin: 0 6px 6px 0;
+  cursor: pointer;
+}
+button:disabled, select:disabled { opacity: .55; cursor: default; }
+button:hover:enabled, select:hover:enabled { background: var(--mentalok-hover, light-dark(#ebebef, #333339)); }
+:focus-visible { outline: 2px solid var(--mentalok-focus-ring, var(--accent)); outline-offset: 2px; }
+section { background: var(--surface); padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
+section button:first-of-type {
+  background: var(--accent);
+  color: var(--mentalok-accent-foreground, light-dark(#fff, #141416));
+  border-color: transparent;
+}
+section button:first-of-type:hover:enabled { background: var(--accent); filter: brightness(1.1); }
+section p:first-child, [role=status] { color: var(--mentalok-text-muted, light-dark(#64646e, #b1b1bb)); }
+body > [role=status] { color: var(--mentalok-danger, light-dark(#b42332, #ffa1ac)); }

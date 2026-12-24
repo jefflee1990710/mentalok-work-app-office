@@ -51,6 +51,16 @@ test('Office package has three entries, shared SDK assets and no privileged prov
     const manifest = json(`${slug}/mentalok.json`);
     const decode = new TextDecoder('utf-8', { fatal: true });
     expect(JSON.parse(decode.decode(files[`${slug}/mentalok.json`]))).toEqual(manifest);
+    // Verify each packaged launcher loads the themed shared editor stylesheet.
+    const html = decode.decode(files[`${slug}/dist/index.html`]);
+    const href = html.match(/href="([^"]+\.css)"/)?.[1];
+    expect(href).toBeDefined();
+    const path = new URL(href!, `https://office.test/${slug}/dist/index.html`).pathname.slice(1);
+    const css = decode.decode(files[path]);
+    for (const token of ['background','text','surface','accent','accent-foreground','focus-ring','font-family']) {
+      expect(css.includes(`var(--mentalok-${token},`)).toBe(true);
+    }
+    expect(css).toContain('light-dark(');
     for (const { path } of manifest.skills) {
       const bytes = files[`${slug}/dist/${path}`];
       expect(bytes.byteLength).toBeLessThanOrEqual(32 * 1024);
@@ -77,9 +87,17 @@ test('in-memory Vite probe emits three private HTML paths and just one shared CO
     const html = files.get(`${name.toLowerCase()}/dist/index.html`)!;
     expect(html).toContain(`<title>${name}</title>`);
     expect(html).toContain('/shared/assets/');
+    expect(html).toContain('rel="stylesheet"');
     expect(html).not.toMatch(/https?:|<iframe/);
   }
 }, 15000);
+
+test('blank startup errors never blame the document or save location', async () => {
+  const { launchError } = await import('../shared/launch-error.js');
+  expect(launchError(true, {code:'SDK_DENIED'})).toContain('引擎');
+  expect(launchError(true, {})).not.toContain('8 MiB');
+  expect(launchError(false, {})).toContain('8 MiB');
+});
 
 test('preflight rejects an unpinned checkout before inspecting runtime artifacts', async () => {
   const path = resolve(root, 'shared/upstream.ts');
