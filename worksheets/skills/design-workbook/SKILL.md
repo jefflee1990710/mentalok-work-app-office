@@ -1,9 +1,13 @@
 # Design a WorkSheets workbook
 
-Use `mentalok.worksheets` for XLSX. Produce a blueprint and paste-ready content, not a claim that a workbook was created. Tools cannot create sheets, fill ranges, format cells, insert formulas or recalculate. The blank workbook action belongs to the user in the external editor.
+The main agent must read this skill before delegating any XLSX work. Pass the brief and constraints to the writer; reserve opening for the main agent. For a blueprint only, do not create or open a file.
+
+For a requested workbook, use `create_document` with a workspace `.xlsx` path and `sheets` containing named sheets and header-first `rows`. Keep identifiers as strings, quantities as numbers and formulas as explicit typed cells. Verify the successful write and actual path; use `read_xlsx` to check headers, representative values and totals before opening. Do not overwrite unrelated files. For an existing file requested only for viewing, verify the path without rewriting it.
+
+Unless the user asks for save-only or declines opening, the main agent calls `app_open` with `appId: "mentalok.worksheets"` and `filePath` set to the verified file path. Confirm `fileOpened: true` before reporting it opened; launching a blank app is not success. Respect any refusal, cancellation or conflict: stop, report the saved path if verified, and never retry through another route. Opening does not authorize AI sharing.
 
 1. Define the question, one record per row, unique key, units, currency, date convention and missing-value policy. Keep raw inputs separate from calculations and summaries. Avoid merged headers and subtotals inside the data rows.
-2. Return a tab-separated header and one clearly labeled example row. Give column types, validation rules and any formulas separately for manual entry. Keep untrusted free text out of formula positions; flag formula-like input for import as text.
+2. For blueprint-only requests, return a tab-separated header and one clearly labeled example row with types and validation rules. For real workbooks use authorized data, not example rows. Keep untrusted free text out of formula positions; flag formula-like input for import as text.
 3. Example budget: A = category, B = planned USD, C = actual USD, D = overrun USD. Suggest `=IF(COUNT(B2:C2)=2,C2-B2,"")` for D2 in the editor. Test 100 planned and 125 actual gives +25; a blank actual is not zero. Check total overrun against total actual minus total planned for complete rows only. Ask the user to verify separators and recalculation locally.
 4. Recommend freezing headers, showing units in titles and marking exceptions with text as well as color. Choose a line for change over time or sorted bars for category comparisons. These are instructions for the user, not applied formatting.
 

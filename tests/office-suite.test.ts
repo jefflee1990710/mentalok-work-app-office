@@ -18,7 +18,14 @@ test('Office is a single private package with exactly three runtime and file-ena
   expect(readdirSync(root).filter(dir => existsSync(resolve(root, dir, 'mentalok.json'))).sort()).toEqual(['workdoc', 'worksheets', 'workslides']);
   for (const name of names) {
     const slug = name.toLowerCase();
-    const { skills, ...manifest } = json(`${slug}/mentalok.json`);
+    const { skills, fileAssociations, ...manifest } = json(`${slug}/mentalok.json`);
+    const extension = ['.docx','.xlsx','.pptx'][names.indexOf(name)];
+    expect(fileAssociations).toEqual([{extensions:[extension],actions:['open']}]);
+    const authoring = readFileSync(resolve(root,slug,skills[0].path),'utf8');
+    for (const term of ['main agent','before delegat','create_document','app_open','appId','filePath','fileOpened','save-only','refus',`mentalok.${slug}`]) {
+      expect(authoring).toContain(term);
+    }
+    expect(skills[0].description).toContain('before delegat');
     expect(skills?.length ?? 0).toBeGreaterThanOrEqual(2);
     expect(skills.length).toBeLessThanOrEqual(8);
     const seen = new Set<string>();

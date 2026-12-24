@@ -1,4 +1,5 @@
-/** @module office/editor — only picker capabilities cross the SDK boundary. */
+/** @module office/editor — open host grants without publishing any AI selection. */
+import { bindLaunch } from './launch.js';
 import { getTheme, onThemeChange, onLifecycle } from '@mentalok.io/app-sdk/web';
 import './editor.css';
 import { launchError } from './launch-error.js';
@@ -23,13 +24,21 @@ export function mountEditor(format:'docx'|'xlsx'|'pptx') {
   sample.textContent = `新增空白 .${format}`;
   const ai=document.createElement('button');
   ai.textContent=`AI 文字編輯 .${format}（分享選取內容）`;
-  // The host grants runtime access only after the first visible event.
-  const unsubscribe = onLifecycle(state => {
-    if (state !== 'visible') return;
-    unsubscribe();
-    void start(true);
-  });
   const enable=()=>{ open.disabled=sample.disabled=ai.disabled=false; };
+  document.body.append(open,sample,ai,status);
+  bindLaunch(format, {
+    onOpen:files.onOpen, onLifecycle,
+    busy:()=>open.disabled,
+    blank:()=>start(true),
+    async startFile(file) {
+      open.disabled=sample.disabled=ai.disabled=true;
+      status.textContent='';
+      // The host owns discard confirmation, readiness, save-as and grant cleanup.
+      try { await runtime.startFile(file); }
+      catch (error) { status.textContent='未能開啟文件。'; throw error; }
+      finally { enable(); }
+    },
+  });
   ai.onclick=async()=>{
     open.disabled=sample.disabled=ai.disabled=true;
     status.textContent='';
@@ -61,7 +70,6 @@ export function mountEditor(format:'docx'|'xlsx'|'pptx') {
     } catch (error) { status.textContent = launchError(example,error); }
     finally {
       // Keep the file and AI actions available on failure or after leaving the editor.
-      document.body.append(open,sample,ai,status);
       enable();
     }
   }

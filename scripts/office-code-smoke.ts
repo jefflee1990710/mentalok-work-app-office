@@ -1,6 +1,6 @@
 /** @module office/code-smoke — opt-in, synthetic documents only; no host mounts. */
 import { CFB, read } from '@e965/xlsx';
-import { editorFrame, previewDocument } from '../runtime/preview.js';
+import { editorFrame, previewDocument, useLocalWasm } from '../runtime/preview.js';
 
 const build=await Bun.build({entrypoints:[join(import.meta.dir,'office-panel-smoke.ts')],target:'node',format:'cjs',external:['electron']});
 if (!build.success) throw new AggregateError(build.logs);
@@ -38,7 +38,9 @@ async function exercise(ext:string, editor:string, source?:string, token?:string
 }
 
 for (const ext of ['docx','xlsx','pptx'] as const) {
-  const saved = process.argv.includes('--standalone') ? await exerciseStandalone(ext) : await previewDocument(ext, async (editor, source, token, bytes) => {
+  // Exercise the development provider's actual format routing without changing the release gate.
+  const wasm = process.argv.includes('--standalone') || (process.argv.includes('--development') && useLocalWasm(ext));
+  const saved = wasm ? await exerciseStandalone(ext) : await previewDocument(ext, async (editor, source, token, bytes) => {
     const origin = new URL(editor).origin;
     const body = new FormData();
     body.append('data', new Blob([new Uint8Array(bytes)]), `sample.${ext}`);

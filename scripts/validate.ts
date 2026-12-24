@@ -23,8 +23,10 @@ export function validateOffice(file: string) {
   const json = (path: string) => JSON.parse(strFromU8(files[path]));
   assert.deepEqual(json('mentalok-package.json'), { formatVersion: 1, ...mentalokPackage, version });
   const apps = discoverWebSuite(Object.keys(files)).map(slug => {
-    const { skills, ...base } = json(`${slug}/mentalok.json`);
-    const app = { ...parseWebManifest(base), skills: officeSkills(skills) };
+    const manifest = parseWebManifest(json(`${slug}/mentalok.json`));
+    const app = { ...manifest, skills: officeSkills(manifest.skills) };
+    const format = previewFormats[app.id as keyof typeof previewFormats];
+    assert.deepEqual(app.fileAssociations, [{extensions:[`.${format}`],actions:['open']}]);
     for (const { path } of app.skills) {
       const body = files[`${slug}/dist/${path}`];
       assert(body?.length && body.length <= 32 * 1024);

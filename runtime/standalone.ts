@@ -5,10 +5,11 @@ import { createInterface } from 'node:readline';
 import { previewFormats } from '../package.json';
 import { checkCopy } from '../shared/documents.js';
 import { blank } from './samples.js';
+import { checkDocument } from './document.js';
 
 type Format = 'docx'|'xlsx'|'pptx';
 export function startOffice(root:string,port:number,format:Format,input:Uint8Array,save?:(bytes:Uint8Array)=>Promise<void>) {
-  checkCopy(input);
+  checkDocument(format,input);
   const base = `/${crypto.randomUUID()}/`;
   const name = `work.${format}`;
   // Opt out of the WASM viewer default without overriding document locks.

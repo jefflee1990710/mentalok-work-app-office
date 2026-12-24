@@ -1,4 +1,4 @@
-/** @module office/build/skills — validate the v2 extension absent from SDK 0.5.0. */
+/** @module office/build/skills — validate skill paths before Vite reads the sources. */
 import assert from 'node:assert/strict';
 
 interface Skill { name: string; description: string; path: string }

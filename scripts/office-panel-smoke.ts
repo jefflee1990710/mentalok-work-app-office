@@ -36,7 +36,12 @@ app.whenReady().then(async () => {
   const guest = panel.view.webContents;
   try {
     for (let i=0; i<60; i++) {
-      if (await guest.executeJavaScript('!!window.app?.map?._docLayer')) break;
+      // Match Desktop's visible-canvas readiness gate as well as the engine's document layer.
+      if (await guest.executeJavaScript(`(() => {
+        const canvas = document.querySelector('#document-canvas, canvas.document-canvas');
+        const spinner = document.querySelector('.leaflet-progress-spinner-canvas, #leaflet-progress-spinner-canvas');
+        return !!window.app?.map?._docLayer && !!canvas?.offsetWidth && !!canvas.offsetHeight && !spinner?.offsetWidth;
+      })()`)) break;
       if (i%10 === 9) console.log(await guest.executeJavaScript(`JSON.stringify({map:!!window.app?.map,canvas:document.querySelectorAll('canvas').length,dialog:document.querySelector('.jsdialog')?.id})`));
       if (i===59) throw new Error('CODE document did not load');
       await delay(400);

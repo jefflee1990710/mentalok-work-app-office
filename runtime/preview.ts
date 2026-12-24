@@ -9,6 +9,7 @@ export function useLocalWasm(ext:Format) { return ext !== 'pptx'; }
 import { probeOffice, withOfficeCopy } from './local.js';
 import type { RuntimePanel } from '@mentalok.io/app-sdk/runtime';
 import { checkCopy } from '../shared/documents.js';
+import { checkDocument } from './document.js';
 import { createInterface } from 'node:readline';
 import { previewFormats } from '../package.json';
 
@@ -28,6 +29,7 @@ export { sample };
 export async function previewDocument(ext:Format, edit:(editor:string, source:string, token:string, bytes:Uint8Array) => Promise<void>, port?:number,
   copy?:{bytes:Uint8Array;save:(bytes:Uint8Array)=>Promise<void>}) {
   const bytes = copy?.bytes ?? await sample(ext);
+  checkDocument(ext,bytes);
   return withOfficeCopy(ext, bytes, 8*1024*1024, async (source, token) => {
     // A fresh container pins exactly one WOPI origin (including the ephemeral port).
     const name = `mentalok-office-${crypto.randomUUID()}`;
@@ -70,7 +72,6 @@ if (import.meta.main) {
       if (await read() !== 'ok') throw Error('Save failed');
     },
   };
-  checkCopy(copy.bytes);
   if (useLocalWasm(ext) && typeof OFFICE_WASM_ROOT !== 'undefined') {
     const app=startOffice(OFFICE_WASM_ROOT,port,ext,copy.bytes,copy.save);
     process.stdout.write(JSON.stringify({path:app.path,...output}) + '\n');

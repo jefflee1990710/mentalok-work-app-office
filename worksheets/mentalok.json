@@ -6,8 +6,9 @@
   "version": "1.0.0",
   "runtime": { "type": "web", "entry": "dist/index.html" },
   "permissions": ["runtime", "files", "workflow", "agent.tools"],
+  "fileAssociations": [{"extensions":[".xlsx"],"actions":["open"]}],
   "skills": [
-    {"name":"design-workbook","description":"Use when creating a WorkSheets tracker, budget or XLSX template, planning columns, formulas or data validation.","path":"skills/design-workbook/SKILL.md"},
+    {"name":"design-workbook","description":"For XLSX budgets, trackers and workbooks, the main agent must read this before delegation. Use create_document, verify, then app_open in WorkSheets unless save-only. Respect refusal.","path":"skills/design-workbook/SKILL.md"},
     {"name":"analyze-cells","description":"Use when analyzing user-shared WorkSheets values, comparing figures, checking outliers or correcting a literal XLSX cell.","path":"skills/analyze-cells/SKILL.md"}
   ],
   "tools": [

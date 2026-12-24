@@ -6,8 +6,9 @@
   "version": "1.0.0",
   "runtime": { "type": "web", "entry": "dist/index.html" },
   "permissions": ["runtime", "files", "workflow", "agent.tools"],
+  "fileAssociations": [{"extensions":[".pptx"],"actions":["open"]}],
   "skills": [
-    {"name":"design-presentation","description":"Use when creating a WorkSlides pitch, briefing or PPTX storyboard, choosing slide layouts or planning visual hierarchy.","path":"skills/design-presentation/SKILL.md"},
+    {"name":"design-presentation","description":"For PPTX decks, pitches and briefings, the main agent must read this before delegation. Use create_document, verify, then app_open in WorkSlides unless save-only. Respect refusal.","path":"skills/design-presentation/SKILL.md"},
     {"name":"edit-slide-copy","description":"Use when reviewing slide messaging, shortening titles or editing a selected WorkSlides PPTX text run.","path":"skills/edit-slide-copy/SKILL.md"}
   ],
   "tools": [

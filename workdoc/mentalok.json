@@ -6,8 +6,9 @@
   "version": "1.0.0",
   "runtime": { "type": "web", "entry": "dist/index.html" },
   "permissions": ["runtime", "files", "workflow", "agent.tools"],
+  "fileAssociations": [{"extensions":[".docx"],"actions":["open"]}],
   "skills": [
-    {"name":"draft-document","description":"Use when creating a WorkDoc report, proposal or memo, planning its structure or drafting content for a DOCX template.","path":"skills/draft-document/SKILL.md"},
+    {"name":"draft-document","description":"For DOCX reports, proposals and memos, the main agent must read this before delegation. Use create_document, verify, then app_open in WorkDoc unless save-only. Respect refusal.","path":"skills/draft-document/SKILL.md"},
     {"name":"edit-document","description":"Use when proofreading, rewriting or checking terminology in a selected WorkDoc DOCX text run.","path":"skills/edit-document/SKILL.md"}
   ],
   "tools": [
