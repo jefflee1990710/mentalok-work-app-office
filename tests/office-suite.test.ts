@@ -18,10 +18,23 @@ test('Office is a single private package with exactly three runtime and file-ena
   expect(readdirSync(root).filter(dir => existsSync(resolve(root, dir, 'mentalok.json'))).sort()).toEqual(['workdoc', 'worksheets', 'workslides']);
   for (const name of names) {
     const slug = name.toLowerCase();
-    expect(parseWebManifest(json(`${slug}/mentalok.json`))).toEqual({
+    const { skills, ...manifest } = json(`${slug}/mentalok.json`);
+    expect(skills?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(skills.length).toBeLessThanOrEqual(8);
+    const seen = new Set<string>();
+    for (const { name, description, path } of skills) {
+      expect(name).toMatch(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/);
+      expect(name.length).toBeLessThanOrEqual(48);
+      expect(seen.has(name)).toBe(false);
+      seen.add(name);
+      expect(description).toMatch(/^[ -~]{1,200}$/);
+      expect(description.trim()).not.toBe('');
+      expect(path).toBe(`skills/${name}/SKILL.md`);
+    }
+    expect(parseWebManifest(manifest)).toEqual({
       sdkVersion: 2, id: `mentalok.${slug}`, name, version: pkg.version, icon: 'icon.png',
       runtime: { type: 'web', entry: 'dist/index.html' }, permissions: ['runtime','files','workflow','agent.tools'],
-      tools: ['active_document','selection','edit_selection','save_copy'].map(name=>({name,description:expect.any(String)})),
+      tools: ['active_document','selection','edit_selection','save_copy','find_selection','replace_text','append_text','undo_edit','selection_stats'].map(name=>({name,description:expect.any(String)})),
     });
   }
 });
@@ -33,6 +46,18 @@ test('Office package has three entries, shared SDK assets and no privileged prov
   expect(archive.apps.map(app=>app.name)).toEqual(names);
   const { unzipSync } = await import('fflate');
   const files = unzipSync(readFileSync(resolve(root,'dist/app.mentalokapp')));
+  for (const name of names) {
+    const slug = name.toLowerCase();
+    const manifest = json(`${slug}/mentalok.json`);
+    const decode = new TextDecoder('utf-8', { fatal: true });
+    expect(JSON.parse(decode.decode(files[`${slug}/mentalok.json`]))).toEqual(manifest);
+    for (const { path } of manifest.skills) {
+      const bytes = files[`${slug}/dist/${path}`];
+      expect(bytes.byteLength).toBeLessThanOrEqual(32 * 1024);
+      expect(decode.decode(bytes).trim()).not.toBe('');
+      expect(Buffer.from(bytes)).toEqual(readFileSync(resolve(root, slug, path)));
+    }
+  }
   expect(Object.keys(files).some(key=>key.startsWith('shared/assets/'))).toBe(true);
   for (const bytes of Object.values(files)) expect(new TextDecoder().decode(bytes)).not.toMatch(/child_process|collabora\/code|access_token/);
 },15000);

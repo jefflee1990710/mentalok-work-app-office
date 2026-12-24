@@ -2,15 +2,24 @@
 import { defineConfig } from 'vite';
 import { mentalok } from '@mentalok.io/vite-plugin';
 import { readFileSync } from 'node:fs';
-import { previewFormats } from './package.json';
+import pkg from './package.json' with { type: 'json' };
+import { officeSkills } from './scripts/skills.js';
+
+const { previewFormats } = pkg;
 
 // Suite builds disable publicDir. Each member needs a private, immutable worker.
 export default defineConfig({ plugins:[mentalok(), {
   name:'office-automation', apply:'build',
   generateBundle(){
-    for(const id of Object.keys(previewFormats)) for(const file of ['automation.js','automation.json']){
-      this.emitFile({type:'asset',fileName:`${id.slice('mentalok.'.length)}/dist/${file}`,
-        source:readFileSync(new URL(`./shared/${file}`,import.meta.url))});
+    for (const id of Object.keys(previewFormats)) {
+      const slug = id.slice('mentalok.'.length);
+      const manifest = JSON.parse(readFileSync(new URL(`./${slug}/mentalok.json`, import.meta.url), 'utf8'));
+      const emit = (dir: string, file: string) => this.emitFile({
+        type: 'asset', fileName: `${slug}/dist/${file}`,
+        source: readFileSync(new URL(`./${dir}/${file}`, import.meta.url)),
+      });
+      for (const file of ['automation.js', 'automation.json']) emit('shared', file);
+      for (const skill of officeSkills(manifest.skills)) emit(slug, skill.path);
     }
   },
 }] });

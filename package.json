@@ -13,7 +13,7 @@
     "mentalok.workslides": "pptx"
   },
   "scripts": {
-    "build": "vite build && mentalok-pack",
+    "build": "vite build && bun scripts/pack.ts",
     "probe": "bun shared/probe.ts",
     "source:unpack": "bun shared/source.ts",
     "build:collabora": "bash shared/build-collabora.sh",

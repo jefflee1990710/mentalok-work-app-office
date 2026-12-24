@@ -26,7 +26,7 @@ export function release(web:KeyObject,native:KeyObject,read:(name:string)=>Buffe
   });
   const payload=JSON.stringify({schema:1,repository:'jefflee1990710/mentalok-work-app-office',publisher:'Mentalok',tag:`v${version}`,
     description:'WorkDoc, WorkSheets and WorkSlides with a shared local document engine.',manifest,asset,
-    minCore:'1.0.33',minSdk:'0.5.1',os:'targets',cpu:'targets',runtimes:[],targets});
+    minCore:'1.0.33',minSdk:'0.6.0',os:'targets',cpu:'targets',runtimes:[],targets});
   return {payload,signature:sign(null,Buffer.from(payload),web).toString('base64')};
 }
 if(import.meta.main) {

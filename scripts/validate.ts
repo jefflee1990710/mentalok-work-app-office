@@ -6,6 +6,7 @@ import { unzipSync, strFromU8 } from 'fflate';
 import { createWebAssetPaths, parseWebManifest } from '@mentalok.io/app-sdk/web-manifest';
 import { discoverWebSuite } from '@mentalok.io/app-sdk/web-suite';
 import { mentalokPackage, previewFormats, version } from '../package.json';
+import { officeSkills } from './skills.js';
 
 export function validateOffice(file: string) {
   const bytes = readFileSync(file);
@@ -22,11 +23,17 @@ export function validateOffice(file: string) {
   const json = (path: string) => JSON.parse(strFromU8(files[path]));
   assert.deepEqual(json('mentalok-package.json'), { formatVersion: 1, ...mentalokPackage, version });
   const apps = discoverWebSuite(Object.keys(files)).map(slug => {
-    const app = parseWebManifest(json(`${slug}/mentalok.json`));
+    const { skills, ...base } = json(`${slug}/mentalok.json`);
+    const app = { ...parseWebManifest(base), skills: officeSkills(skills) };
+    for (const { path } of app.skills) {
+      const body = files[`${slug}/dist/${path}`];
+      assert(body?.length && body.length <= 32 * 1024);
+      assert(new TextDecoder('utf-8', { fatal: true }).decode(body).trim());
+    }
     assert.equal(app.id, `mentalok.${slug}`);
     assert.equal(app.version, version);
     assert.deepEqual(app.permissions, ['runtime', 'files', 'workflow', 'agent.tools']);
-    assert.deepEqual(app.tools?.map(t=>t.name), ['active_document','selection','edit_selection','save_copy']);
+    assert.deepEqual(app.tools?.map(t=>t.name), ['active_document','selection','edit_selection','save_copy','find_selection','replace_text','append_text','undo_edit','selection_stats']);
     assert.equal(json(`${slug}/dist/automation.json`).toolContext,'active-view');
     assert(files[`${slug}/dist/automation.js`]?.length);
     assert(files[`${slug}/${app.runtime.entry}`]?.length);

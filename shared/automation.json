@@ -1,1 +1,1 @@
-{"toolContext":"active-view","operations":["register","leave","take","active_document","selection","edit_selection","save_copy"]}
+{"toolContext":"active-view","operations":["register","leave","take","active_document","selection","edit_selection","save_copy","find_selection","replace_text","append_text","undo_edit","selection_stats"]}

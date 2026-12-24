@@ -28,6 +28,8 @@ export function showTextEditor(format:Format,bytes:Uint8Array,done:()=>void){
 
   const viewId=crypto.randomUUID();
   let token=crypto.randomUUID(),revision=1,registered=0,busy=false,closed=false;
+  // Keep undo data in the editor only, never in shared workflow state.
+  let previous:string|undefined;
   const item=()=>doc.items[select.selectedIndex];
   const render=()=>{
     select.options[select.selectedIndex].text=option(select.selectedIndex);
@@ -44,15 +46,22 @@ export function showTextEditor(format:Format,bytes:Uint8Array,done:()=>void){
   async function sync(){
     if(busy || closed || save.disabled || document.hidden)return;
     busy=true;
-    const snapshot={viewId,token,revision,format,label:item().label,text:item().text};
+    const snapshot={viewId,token,revision,format,label:item().label,text:item().text,canUndo:previous!==undefined};
     const current=()=>!closed && !document.hidden && revision===snapshot.revision && token===snapshot.token;
     try {
       const request=await syncSelection(snapshot,current,workflow.run,registered!==revision);
       if(!current())return;
       registered=revision;
-      if(request?.operation==='edit_selection'){
+      if(request?.operation==='edit_selection'||request?.operation==='undo_edit'){
         revision++;
-        try { item().replace(request.text); render(); status.textContent='已更新選取內容，尚未另存。'; }
+        try {
+          const before=item().text;
+          const next=request.operation==='edit_selection'?request.text:previous;
+          if(next===undefined)throw Error('OFFICE_CHANGED');
+          item().replace(next);
+          previous=request.operation==='edit_selection'?before:undefined;
+          render(); status.textContent='已更新選取內容，尚未另存。';
+        }
         catch { status.textContent='未套用編輯，請檢查內容或數字格式。'; }
       } else if(request?.operation==='save_copy')await saveAs();
       // Publish the new revision promptly, without waiting for the next heartbeat.
@@ -63,6 +72,7 @@ export function showTextEditor(format:Format,bytes:Uint8Array,done:()=>void){
     } finally { busy=false; }
   }
   function leave(){
+    previous=undefined;
     const input={viewId,token};
     token=crypto.randomUUID();
     revision++;

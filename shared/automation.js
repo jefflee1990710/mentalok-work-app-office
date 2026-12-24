@@ -16,7 +16,7 @@ function run({operation,input,state}) {
     if(index<0 && views.length>=2)return fail('busy');
     const previous=views[index];
     const same=previous?.token===token && previous.revision===revision && previous.label===label && previous.text===text;
-    const view={viewId,token,format,revision,label,text,until:now+15000,consumed:same && previous.consumed,pending:same?previous.pending:null};
+    const view={viewId,token,format,revision,label,text,canUndo:input.canUndo===true,until:now+15000,consumed:same && previous.consumed,pending:same?previous.pending:null};
     views[index<0?views.length:index]=view;
     if(views.length!==1)for(const v of views)v.pending=null;
     return commit(views.length===1);
@@ -35,11 +35,30 @@ function run({operation,input,state}) {
   if(view.consumed||view.pending)return fail('busy');
   if(operation==='active_document')return {output:{token,format,revision}};
   if(operation==='selection')return {output:{token,revision,label,text}};
+  if(operation==='selection_stats')return {output:{token,revision,label,format,characters:Array.from(text).length,canUndo:!!view.canUndo}};
   let data;
   try {data=JSON.parse(input)} catch {return fail('invalid')}
   if(data?.token!==token||data.revision!==revision)return fail('changed');
-  if(operation==='edit_selection' && Object.keys(data).length===3 && valid(data.text,2048)){
-    view.pending={operation,token,revision,text:data.text};
+  const size=Object.keys(data).length;
+  if(operation==='undo_edit' && size===2 && view.canUndo){
+    view.pending={operation,token,revision};
+    return commit({queued:true});
+  }
+  let next;
+  if(operation==='find_selection' || operation==='replace_text'){
+    if(!valid(data.query,2048))return fail('invalid');
+    const pieces=text.split(data.query);
+    const count=pieces.length-1;
+    if(operation==='find_selection')return size===3?{output:{count,token,revision}}:fail('invalid');
+    if(!count)return fail('not_found');
+    if(size!==4 || !(data.text==='' || valid(data.text,2048)) || text.length+count*(data.text.length-data.query.length)>2048)return fail('invalid');
+    next=pieces.join(data.text);
+  }else if(size===3 && valid(data.text,2048)){
+    if(operation==='append_text')next=text+data.text;
+    if(operation==='edit_selection')next=data.text;
+  }
+  if(valid(next,2048)){
+    view.pending={operation:'edit_selection',token,revision,text:next};
     return commit({queued:true});
   }
   if(operation==='save_copy' && Object.keys(data).length===2){

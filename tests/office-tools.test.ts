@@ -61,6 +61,26 @@ function worker(){
 }
 const view={viewId:'A',token:'T',format:'docx',revision:1,label:'1',text:'hello'};
 const edit={token:'T',revision:1,text:'replacement'};
+test('selection operations stay literal, revision-bound, one-shot and limited to the shared item',()=>{
+  const call=worker();
+  const v={...view,text:'A.A.A'};
+  call('register',v);
+  const input=(extra={})=>JSON.stringify({token:'T',revision:1,...extra});
+  expect(call('selection_stats')).toMatchObject({characters:5,canUndo:false});
+  expect(call('find_selection',input({query:'.'}))).toMatchObject({count:2});
+  expect(call('undo_edit',input()).error).toBeTruthy();
+  expect(call('replace_text',input({query:'A',text:'x',revision:2})).error).toBeTruthy();
+  expect(call('replace_text',input({query:'.',text:'$&'}))).toEqual({queued:true});
+  expect(call('take',v)).toMatchObject({operation:'edit_selection',text:'A$&A$&A'});
+  call('register',{...v,revision:2,canUndo:true});
+  expect(call('undo_edit',input({revision:2}))).toEqual({queued:true});
+  expect(call('take',{...v,revision:2})).toMatchObject({operation:'undo_edit'});
+  call('register',{...v,revision:3});
+  expect(call('append_text',input({revision:3,text:'b'.repeat(2048)})).error).toBeTruthy();
+  expect(call('append_text',input({revision:3,text:'!'}))).toEqual({queued:true});
+  expect(call('take',{...v,revision:3}).text).toBe('A.A.A!');
+});
+
 test('active-view reads and one-shot edits require a matching live selection',()=>{
   const call=worker();
   expect(call('active_document').error).toBeTruthy();
