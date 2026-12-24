@@ -16,9 +16,13 @@ async function openRuntimePanel(parent:Electron.View,port:number,frame:RuntimePa
   guest.setWindowOpenHandler(()=>({action:'deny'}));
   guest.session.setPermissionRequestHandler((_wc,_permission,done)=>done(false));
   guest.session.webRequest.onBeforeRequest(({url},done)=>done({cancel:![origin,origin.replace('http:', 'ws:')].includes(new URL(url).origin)}));
+  let saved=false;
+  guest.session.webRequest.onCompleted(event=>{
+    if(event.method==='PUT' && event.statusCode===204) saved=true;
+  });
   parent.addChildView(view);
   await guest.loadURL(url.href,frame.form ? {postData:[{type:'rawData',bytes:Buffer.from(new URLSearchParams(frame.form).toString())}],extraHeaders:'Content-Type: application/x-www-form-urlencoded\r\n'} : {});
-  return {view,dispose:()=>guest.close()};
+  return {view,saved:()=>saved,dispose:()=>guest.close()};
 }
 
 app.whenReady().then(async () => {
@@ -60,7 +64,12 @@ app.whenReady().then(async () => {
     }
     await delay(700);
     await guest.executeJavaScript(`window.app.map.save(false,false);void 0`);
-    await delay(3000);
+    // Standalone writes are complete only when the local host acknowledges the copy.
+    if (config.frame.form) await delay(3000);
+    else {
+      for(let i=0;i<120 && !panel.saved();i++) await delay(100);
+      assert.ok(panel.saved(), `${config.ext}: no save acknowledgement`);
+    }
   } finally { panel.dispose(); }
   app.exit(0);
 }).catch(error => { console.error(error.message); app.exit(1); });

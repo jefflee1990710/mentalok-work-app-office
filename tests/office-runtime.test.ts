@@ -14,10 +14,10 @@ test('failed save never acknowledges or advances WOPI version', async () => {
 
 import { useLocalWasm } from '../runtime/preview.js';
 
-test('development provider routes slides to prebuilt CODE, never to the incompatible nightly', () => {
+test('development provider uses local COWASM for all Office formats', () => {
   expect(useLocalWasm('docx')).toBe(true);
   expect(useLocalWasm('xlsx')).toBe(true);
-  expect(useLocalWasm('pptx')).toBe(false);
+  expect(useLocalWasm('pptx')).toBe(true);
 });
 
 const formats = ['docx', 'xlsx', 'pptx'];

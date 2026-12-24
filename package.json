@@ -16,7 +16,7 @@
     "build": "vite build && bun scripts/pack.ts",
     "probe": "bun shared/probe.ts",
     "source:unpack": "bun shared/source.ts",
-    "build:collabora": "bash shared/build-collabora.sh",
+    "build:collabora": "bun scripts/build-standalone.ts --verify-only",
     "inspect:upstream": "bun shared/upstream.ts",
     "test": "bun test ./tests",
     "typecheck": "tsc --noEmit",

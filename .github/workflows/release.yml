@@ -29,7 +29,7 @@ jobs:
       - run: npm ci --offline && npm run build && npm run validate
       - run: npm run build:collabora && bun scripts/office-code-smoke.ts --standalone && npm run build:standalone
         env:
-          COLLABORA_ARCHIVE: ${{ vars.COLLABORA_ARCHIVE }}
+          COWASM_ROOT: ${{ vars.COWASM_ROOT }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: office

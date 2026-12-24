@@ -5,6 +5,9 @@ import { join } from 'node:path';
 import { zipSync } from 'fflate';
 import { createWebAssetPaths } from '@mentalok.io/app-sdk/web-manifest';
 
+// The public nightly omits Impress. Pin the complete reviewed browser tree instead.
+export const wasmRoot=process.env.COWASM_ROOT || 'shared/collabora/build/cowasm-impress-26.04.7.1';
+const treeHash='fd62a9c4ede61fcdf0efd6d922ccf6870709e1366ab751a75785c500c3bcdc73';
 export const platforms=['darwin-arm64','linux-x64','win32-x64'];
 export function webFiles(root:string) {
   const files:Record<string,Uint8Array>=Object.create(null);
@@ -28,8 +31,16 @@ export function webFiles(root:string) {
   if(!WebAssembly.validate(new Uint8Array(files['web/online.wasm']))) throw Error('Invalid COWASM binary');
   return {files,expanded};
 }
+export function verifiedWebFiles() {
+  const web=webFiles(wasmRoot);
+  const hash=new Bun.CryptoHasher('sha256');
+  for(const [key,bytes] of Object.entries(web.files)) hash.update(JSON.stringify([key,bytes.length])).update(bytes);
+  if(hash.digest('hex')!==treeHash) throw Error('Unexpected COWASM tree: check COWASM_ROOT and the approved Impress build');
+  return web;
+}
 if(import.meta.main) {
-  const web=process.argv.includes('--host-only') ? null : webFiles('shared/collabora/build/prebuilt/wasm');
+  const web=process.argv.includes('--host-only') ? null : verifiedWebFiles();
+  if(process.argv.includes('--verify-only')) process.exit(0);
   for (const platform of platforms) {
     const entry='office-provider'+(platform.startsWith('win32')?'.exe':'');
     const outfile=`dist/runtime/${platform}/${entry}`;

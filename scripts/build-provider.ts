@@ -1,9 +1,9 @@
 /** @module office/build/provider — local Desktop development bundle, never distributed. */
 import { resolve } from 'node:path';
-import { webFiles } from './build-standalone.js';
+import { wasmRoot, verifiedWebFiles } from './build-standalone.js';
 
-const root=resolve('shared/collabora/build/prebuilt/wasm');
-webFiles(root);
+const root=resolve(wasmRoot);
+verifiedWebFiles();
 const build=await Bun.build({entrypoints:['runtime/preview.ts'],target:'bun',outdir:'dist',naming:'provider.mjs',
   define:{OFFICE_WASM_ROOT:JSON.stringify(root)}});
 if(!build.success) throw new AggregateError(build.logs);

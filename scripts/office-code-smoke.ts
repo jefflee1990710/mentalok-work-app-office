@@ -11,11 +11,12 @@ import { join } from 'node:path';
 import { strict as assert } from 'node:assert';
 
 import { startOffice } from '../runtime/standalone.js';
+import { wasmRoot } from './build-standalone.js';
 import { sample } from '../runtime/samples.js';
 
 async function exerciseStandalone(ext:'docx'|'xlsx'|'pptx') {
   let saved:Uint8Array | undefined;
-  const {server,path}=startOffice('shared/collabora/build/prebuilt/wasm',0,ext,await sample(ext),async bytes=>{ saved=bytes; });
+  const {server,path}=startOffice(wasmRoot,0,ext,await sample(ext),async bytes=>{ saved=bytes; });
   try {
     await exercise(ext,`http://127.0.0.1:${server.port}${path}`);
     assert.ok(saved,`${ext}: no saved copy`);

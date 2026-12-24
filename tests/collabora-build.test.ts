@@ -6,6 +6,20 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
+test('release core includes all three modules and cannot silently strip Impress', async () => {
+  const build=await Bun.file(new URL('../shared/build-cowasm.sh',import.meta.url)).text();
+  expect(build).toContain('--with-wasm-module="calc writer impress"');
+  expect(build).toContain('ENABLE_WASM_STRIP_BASIC_DRAW_MATH_IMPRESS');
+  expect(build).toContain('--disable-debug');
+  expect(build).toContain('--with-lo-sourcedir');
+  execFileSync('bash',['-n'],{input:build});
+});
+
+test('production defaults to the three-module COWASM build', async () => {
+  const { wasmRoot }=await import('../scripts/build-standalone.js');
+  expect(wasmRoot).toBe(process.env.COWASM_ROOT || 'shared/collabora/build/cowasm-impress-26.04.7.1');
+});
+
 const script = await Bun.file(new URL('../shared/build-collabora.sh', import.meta.url)).text();
 
 test('install only the verified prebuilt runtime and reject damaged caches', async () => {

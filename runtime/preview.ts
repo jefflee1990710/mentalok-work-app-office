@@ -5,7 +5,7 @@ import { startOffice } from './standalone.js';
 
 // The host copies this bundle into a temporary directory. Pin the asset root at build time.
 declare const OFFICE_WASM_ROOT:string;
-export function useLocalWasm(ext:Format) { return ext !== 'pptx'; }
+export function useLocalWasm(ext:Format) { return Object.values(previewFormats).includes(ext); }
 import { probeOffice, withOfficeCopy } from './local.js';
 import type { RuntimePanel } from '@mentalok.io/app-sdk/runtime';
 import { checkCopy } from '../shared/documents.js';
