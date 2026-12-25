@@ -2,7 +2,7 @@
   "name": "mentalok-office",
   "private": true,
   "type": "module",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "mentalokPackage": {
     "id": "mentalok.office",
     "name": "Work Office"
