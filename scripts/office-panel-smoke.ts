@@ -56,14 +56,28 @@ app.whenReady().then(async () => {
     if (config.ext === 'docx' && !config.frame.form) {
       assert.ok(await guest.executeJavaScript(`document.querySelector('#toolbar-up [id^="home-bold"][id$="-button"]')?.offsetHeight > 0`), 'Missing Writer formatting toolbar');
     }
+    if(config.live)await guest.executeJavaScript(config.live);
     if (config.ext === 'xlsx') {
       await guest.executeJavaScript(`window.app.map.sendUnoCommand('.uno:EnterString', {StringName:{type:'string',value:'40'}});void 0`);
     } else if (config.ext === 'pptx') {
       await guest.executeJavaScript(`window.app.map.sendUnoCommand('.uno:InsertPage');void 0`);
     } else {
-      await guest.executeJavaScript(`window.app.map.sendUnoCommand('.uno:InsertText', {Text:{type:'string',value:'MentalokEdited'}});void 0`);
+      await guest.executeJavaScript(`app.map.sendUnoCommand('.uno:GoToEndOfDoc');void 0`);
+      await delay(200);
+      await guest.executeJavaScript(`app.socket.sendMessage('textinput id=0 text=MentalokEdited');void 0`);
     }
     await delay(700);
+    if(config.live){
+      const a=await guest.executeJavaScript(config.live);
+      panel.view.setVisible(false);
+      const b=await guest.executeJavaScript(config.live);
+      panel.view.setVisible(true);
+      assert.ok(a.length&&b.length&&!panel.saved());
+      const {writeFileSync}=await import('node:fs');
+      const {dirname}=await import('node:path');
+      const root=dirname(app.getPath('userData'));
+      writeFileSync(root+'/first',a);writeFileSync(root+'/second',b);
+    }
     await guest.executeJavaScript(`window.app.map.save(false,false);void 0`);
     // Standalone writes are complete only when the local host acknowledges the copy.
     if (config.frame.form) await delay(3000);
