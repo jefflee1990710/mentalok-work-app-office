@@ -5,5 +5,6 @@
 .mentalok-vite.json*
 .DS_Store
 .env*
+/.signing/
 *.pem
 *.key

@@ -3,7 +3,7 @@
   "id": "mentalok.worksheets",
   "name": "WorkSheets",
   "icon": "icon.png",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "runtime": { "type": "web", "entry": "dist/index.html" },
   "permissions": ["runtime", "files", "workflow", "agent.tools"],
   "fileAssociations": [{"extensions":[".xlsx"],"actions":["open"]}],
