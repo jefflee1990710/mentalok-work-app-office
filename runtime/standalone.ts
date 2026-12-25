@@ -16,8 +16,13 @@ export function startOffice(root:string,port:number,format:Format,input:Uint8Arr
   const path = `${base}cool.html?file_path=${name}&startreadonly=false`;
   // The upstream local mode does not populate tempFile, so it cannot return saved bytes.
   const bridge = `<script>
-    // Override Collabora's startup default after initialization; Help can still launch the tour.
-    globalThis.addEventListener('DOMContentLoaded', () => { globalThis.enableOnboardingTour = false; }, {once:true});
+    // Collabora reads string defaults per document type. Keep the sidebar toggle available.
+    globalThis.addEventListener('DOMContentLoaded', () => {
+      globalThis.enableOnboardingTour = false;
+      const type = '${({docx:'text',xlsx:'spreadsheet',pptx:'presentation'})[format]}';
+      const defaults = globalThis.uiDefaults ??= {};
+      defaults[type] = {...defaults[type], ShowSidebar:'false'};
+    }, {once:true});
     const loadOffice = createOnlineModule;
     globalThis.collabFilename = '${name}';
     let pending = Promise.resolve();
