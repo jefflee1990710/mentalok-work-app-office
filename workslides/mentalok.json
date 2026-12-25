@@ -3,7 +3,7 @@
   "id": "mentalok.workslides",
   "name": "WorkSlides",
   "icon": "icon.png",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "runtime": { "type": "web", "entry": "dist/index.html" },
   "permissions": ["runtime", "files", "workflow", "agent.tools"],
   "fileAssociations": [{"extensions":[".pptx"],"actions":["open"]}],
