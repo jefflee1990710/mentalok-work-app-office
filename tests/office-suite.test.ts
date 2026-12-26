@@ -20,7 +20,7 @@ test('Office is a single private package with exactly three runtime and file-ena
     const slug = name.toLowerCase();
     const { skills, fileAssociations, ...manifest } = json(`${slug}/mentalok.json`);
     const extension = ['.docx','.xlsx','.pptx'][names.indexOf(name)];
-    expect(fileAssociations).toEqual([{extensions:[extension],actions:['open']}]);
+    expect(fileAssociations).toEqual([{extensions:slug==='worksheets'?['.xlsx','.csv','.tsv']:[extension],actions:['open']}]);
     const authoring = readFileSync(resolve(root,slug,skills[0].path),'utf8');
     for (const term of ['main agent','before delegat','create_document','app_open','appId','filePath','fileOpened','save-only','refus',`mentalok.${slug}`]) {
       expect(authoring).toContain(term);
@@ -37,11 +37,14 @@ test('Office is a single private package with exactly three runtime and file-ena
       expect(description).toMatch(/^[ -~]{1,200}$/);
       expect(description.trim()).not.toBe('');
       expect(path).toBe(`skills/${name}/SKILL.md`);
+      const body=readFileSync(resolve(root,slug,path),'utf8');
+      expect(body).toContain('app_document');
+      if(name==='analyze-cells')for(const op of ['read_range','find_cells','edit_cell','undo_edit'])expect(body).toContain(op);
     }
     expect(parseWebManifest(manifest)).toEqual({
       sdkVersion: 2, id: `mentalok.${slug}`, name, version: pkg.version, icon: 'icon.png',
-      runtime: { type: 'web', entry: 'dist/index.html' }, permissions: ['runtime','files','workflow','agent.tools'],
-      tools: ['active_document','selection','edit_selection','save_copy','find_selection','replace_text','append_text','undo_edit','selection_stats'].map(name=>({name,description:expect.any(String)})),
+      runtime: { type: 'web', entry: 'dist/index.html' }, permissions: ['runtime','files','workflow','agent.tools',...(slug==='worksheets'?['system' as const]:[])],
+      tools: ['active_document','selection','edit_selection','save_copy','find_selection','replace_text','append_text','undo_edit','selection_stats',...(slug==='worksheets'?['read_range','find_cells','edit_cell']:[])].map(name=>({name,description:expect.any(String)})),
     });
   }
 });

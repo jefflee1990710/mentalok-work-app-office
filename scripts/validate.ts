@@ -26,7 +26,7 @@ export function validateOffice(file: string) {
     const manifest = parseWebManifest(json(`${slug}/mentalok.json`));
     const app = { ...manifest, skills: officeSkills(manifest.skills) };
     const format = previewFormats[app.id as keyof typeof previewFormats];
-    assert.deepEqual(app.fileAssociations, [{extensions:[`.${format}`],actions:['open']}]);
+    assert.deepEqual(app.fileAssociations, [{extensions:format==='xlsx'?['.xlsx','.csv','.tsv']:[`.${format}`],actions:['open']}]);
     for (const { path } of app.skills) {
       const body = files[`${slug}/dist/${path}`];
       assert(body?.length && body.length <= 32 * 1024);
@@ -34,8 +34,8 @@ export function validateOffice(file: string) {
     }
     assert.equal(app.id, `mentalok.${slug}`);
     assert.equal(app.version, version);
-    assert.deepEqual(app.permissions, ['runtime', 'files', 'workflow', 'agent.tools']);
-    assert.deepEqual(app.tools?.map(t=>t.name), ['active_document','selection','edit_selection','save_copy','find_selection','replace_text','append_text','undo_edit','selection_stats']);
+    assert.deepEqual(app.permissions, ['runtime', 'files', 'workflow', 'agent.tools', ...(format==='xlsx'?['system']:[])]);
+    assert.deepEqual(app.tools?.map(t=>t.name), ['active_document','selection','edit_selection','save_copy','find_selection','replace_text','append_text','undo_edit','selection_stats',...(format==='xlsx'?['read_range','find_cells','edit_cell']:[])]);
     assert.equal(json(`${slug}/dist/automation.json`).toolContext,'active-view');
     assert(files[`${slug}/dist/automation.js`]?.length);
     assert(files[`${slug}/${app.runtime.entry}`]?.length);

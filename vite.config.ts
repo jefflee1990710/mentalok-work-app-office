@@ -19,7 +19,8 @@ export default defineConfig({ build:{cssTarget:'chrome123'}, plugins:[mentalok()
         type: 'asset', fileName: `${slug}/dist/${file}`,
         source: readFileSync(new URL(`./${dir}/${file}`, import.meta.url)),
       });
-      for (const file of ['automation.js', 'automation.json']) emit('shared', file);
+      emit('shared','automation.js');
+      emit(slug==='worksheets'?slug:'shared','automation.json');
       for (const skill of officeSkills(manifest.skills)) emit(slug, skill.path);
     }
   },

@@ -1,5 +1,5 @@
 /** @module office/automation — one transient selection, no handles or document bytes. */
-function run({operation,input,state}) {
+function run({operation,input,state,runId}) {
   const now=Date.now();
   const fail=error=>({output:{error}});
   const views=(state?.views??[]).filter(v=>v.until>now);
@@ -7,6 +7,45 @@ function run({operation,input,state}) {
   const valid=(s,max)=>typeof s==='string' && s.length>0 && s.length<=max && !/[\x00-\x1f\uD800-\uDFFF\uFFFE\uFFFF]/u.test(s);
   if(operation==='leave'){
     return {state:{views:views.filter(v=>v.viewId!==input.viewId||v.token!==input.token)},output:true};
+  }
+  // The host waits for a response keyed by runId. Never publish the table itself.
+  if(operation==='register' && ['csv','tsv'].includes(input.format)){
+    const {viewId,token,format}=input;
+    if(!valid(viewId,64)||!valid(token,64))return fail('invalid');
+    const index=views.findIndex(v=>v.viewId===viewId);
+    if(index<0 && views.length>=2)return fail('busy');
+    views[index<0?views.length:index]={viewId,token,format,until:now+15000};
+    if(views.length!==1)for(const v of views)v.pending=null;
+    return commit(views.length===1);
+  }
+  if(views.length===1 && ['csv','tsv'].includes(views[0].format) && operation!=='register'){
+    const view=views[0];
+    if(operation==='take'||operation==='ack'){
+      if(input.viewId!==view.viewId || input.token!==view.token)return fail('changed');
+      view.until=now+15000;
+      if(operation==='ack'){
+        if(!view.inflight || input.id!==view.inflight)return fail('changed');
+        delete view.inflight;
+        return {state:{views,response:{id:input.id,output:input.output,until:now+3000}},output:true};
+      }
+      const pending=view.pending;
+      delete view.pending;
+      if(pending)view.inflight=pending.id;
+      const response=state.response?.until>now?state.response:undefined;
+      return {state:{views,response},output:pending??null};
+    }
+    if(view.pending || view.inflight)return fail('busy');
+    if(!valid(runId,64) || !['active_document','read_range','find_cells','edit_cell','undo_edit'].includes(operation))return fail('table_only');
+    let data={};
+    if(operation==='active_document'){
+      if(input!=='')return fail('invalid');
+    }else{
+      if(typeof input!=='string'||input.length>26000)return fail('invalid');
+      try { data=JSON.parse(input); }catch{return fail('invalid');}
+      if(data?.token!==view.token||!Number.isSafeInteger(data.revision))return fail('changed');
+    }
+    view.pending={operation,data,id:runId};
+    return commit({awaitEditor:runId});
   }
   if(operation==='register'){
     const {viewId,token,format,revision,label,text}=input;

@@ -3,7 +3,7 @@ import { files, type Files } from '@mentalok.io/app-sdk/files';
 
 type Format = 'docx' | 'xlsx' | 'pptx';
 const limit = 8 * 1024 * 1024;
-export function checkName(name:string, format:Format) {
+export function checkName(name:string, format:Format|'csv'|'tsv') {
   if (/[\\/:?#\0]/.test(name) || !name.toLowerCase().endsWith(`.${format}`)) throw Error('OFFICE_FORMAT');
 }
 // This screens the container header only; it does not certify OOXML contents.

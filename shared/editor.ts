@@ -8,7 +8,9 @@ import { files } from '@mentalok.io/app-sdk/files';
 import { checkName, openCopy } from './documents.js';
 import { showTextEditor } from './text-editor.js';
 
-export function mountEditor(format:'docx'|'xlsx'|'pptx') {
+type TableEditor=(file:import('@mentalok.io/app-sdk/files').FileHandle,done:()=>void)=>Promise<void>;
+
+export function mountEditor(format:'docx'|'xlsx'|'pptx',tableEditor?:TableEditor) {
   // Keep the legacy SDK fallback from overwriting a live host theme.
   const theme = (value:string) => {
     const root = document.documentElement;
@@ -24,14 +26,35 @@ export function mountEditor(format:'docx'|'xlsx'|'pptx') {
   sample.textContent = `新增空白 .${format}`;
   const ai=document.createElement('button');
   ai.textContent=`AI 文字編輯 .${format}（分享選取內容）`;
-  const enable=()=>{ open.disabled=sample.disabled=ai.disabled=false; };
+  const table=document.createElement('button');
+  const lock=(busy:boolean)=>{ open.disabled=sample.disabled=ai.disabled=table.disabled=busy; };
+  const enable=()=>lock(false);
   document.body.append(open,sample,ai,status);
+  // Keep the launcher locked until the user explicitly closes this memory copy.
+  const startTable=tableEditor && (async(file:Parameters<TableEditor>[0])=>{
+    lock(true);status.textContent='';
+    try { await tableEditor(file,enable); }
+    catch(error){ enable();status.textContent='無法開啟表格，請檢查 UTF-8 編碼、引號、格式及大小。'; throw error; }
+  });
+  if(startTable){
+    table.textContent='開啟 CSV / TSV';
+    status.before(table);
+    table.onclick=async()=>{
+      lock(true);status.textContent='';
+      try {
+        const file=await files.pickOpen();
+        if(!file)return enable();
+        try { await startTable(file); }
+        finally { await files.close(file).catch(()=>{}); }
+      } catch { enable();status.textContent ||= '無法開啟表格。'; }
+    };
+  }
   bindLaunch(format, {
-    onOpen:files.onOpen, onLifecycle,
+    onOpen:files.onOpen, onLifecycle, startTable,
     busy:()=>open.disabled,
     blank:()=>start(true),
     async startFile(file) {
-      open.disabled=sample.disabled=ai.disabled=true;
+      lock(true);
       status.textContent='';
       // The host owns discard confirmation, readiness, save-as and grant cleanup.
       try { await runtime.startFile(file); }
@@ -40,7 +63,7 @@ export function mountEditor(format:'docx'|'xlsx'|'pptx') {
     },
   });
   ai.onclick=async()=>{
-    open.disabled=sample.disabled=ai.disabled=true;
+    lock(true);
     status.textContent='';
     try {
       const bytes=await openCopy(format);
@@ -49,7 +72,7 @@ export function mountEditor(format:'docx'|'xlsx'|'pptx') {
     } catch { enable(); status.textContent='無法讀取可編輯文字，請檢查格式、大小或改用完整編輯器。'; }
   };
   async function start(example:boolean) {
-    open.disabled = sample.disabled = ai.disabled = true;
+    lock(true);
     status.textContent = '';
     try {
       if (example) return await runtime.start();

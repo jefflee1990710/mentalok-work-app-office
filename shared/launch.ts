@@ -10,6 +10,7 @@ interface Launcher {
   busy():boolean;
   blank():void | Promise<void>;
   startFile(file:FileHandle):Promise<void>;
+  startTable?(file:FileHandle):Promise<void>;
 }
 
 export function bindLaunch(format:Format, launcher:Launcher) {
@@ -19,13 +20,15 @@ export function bindLaunch(format:Format, launcher:Launcher) {
     // A rejected or cancelled open must not fall through to a blank document.
     initial=false;
     if(opening)throw Error('OFFICE_BUSY');
-    checkName(file.name,format);
+    const table=format==='xlsx' && launcher.startTable && /\.(csv|tsv)$/i.exec(file.name);
+    checkName(file.name,table ? (table[1].toLowerCase()==='csv'?'csv':'tsv') : format);
     opening=true;
     try {
       // Visibility may arrive before the host acknowledges suppressing runtime.start().
       if(startup)await startup;
       if(launcher.busy())throw Error('OFFICE_BUSY');
-      await launcher.startFile(file);
+      if(table && launcher.startTable)await launcher.startTable(file);
+      else await launcher.startFile(file);
     } finally { opening=false; }
   });
   launcher.onLifecycle(state=>{

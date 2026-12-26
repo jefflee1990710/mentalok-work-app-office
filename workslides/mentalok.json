@@ -3,13 +3,13 @@
   "id": "mentalok.workslides",
   "name": "WorkSlides",
   "icon": "icon.png",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "runtime": { "type": "web", "entry": "dist/index.html" },
   "permissions": ["runtime", "files", "workflow", "agent.tools"],
   "fileAssociations": [{"extensions":[".pptx"],"actions":["open"]}],
   "skills": [
     {"name":"design-presentation","description":"For PPTX decks, pitches and briefings, the main agent must read this before delegation. Use create_document, verify, then app_open in WorkSlides unless save-only. Respect refusal.","path":"skills/design-presentation/SKILL.md"},
-    {"name":"edit-slide-copy","description":"Use when reviewing slide messaging, shortening titles or editing a selected WorkSlides PPTX text run.","path":"skills/edit-slide-copy/SKILL.md"}
+    {"name":"edit-slide-copy","description":"Review or edit live native WorkSlides PPTX via app_document, or a separately shared AI text run.","path":"skills/edit-slide-copy/SKILL.md"}
   ],
   "tools": [
     {"name":"active_document","description":"Get the active AI text copy's format, token and revision. Not the external editor."},

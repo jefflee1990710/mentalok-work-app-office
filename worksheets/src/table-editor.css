@@ -1,0 +1,16 @@
+/* @module worksheets/table-editor — reuse the Office launcher theme. */
+.sheet-text fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.sheet-text { min-width:0; overflow-wrap:anywhere; }
+.sheet-text > strong { font-size:16px; }
+.sheet-text > p { font-size:13px; line-height:1.5; color:var(--mentalok-text-muted,inherit); }
+.sheet-text :is(input,select,textarea) { box-sizing:border-box; max-width:calc(100% - 6px); min-height:32px; font:inherit; color:inherit; background:var(--surface); padding:5px; border:1px solid var(--line); border-radius:6px; margin:0 6px 6px 0; }
+.sheet-text :focus-visible { outline:2px solid var(--mentalok-focus-ring,currentColor); outline-offset:-2px; }
+.sheet-text tr td:first-child { position:sticky; left:0; background:var(--surface); text-align:end; font-variant-numeric:tabular-nums; color:var(--mentalok-text-muted,inherit); }
+.sheet-text tr:focus-within { background:var(--mentalok-accent-soft); }
+.sheet-text textarea { width: 100%; min-height: 5em; box-sizing: border-box; }
+.sheet-text fieldset > div { overflow: auto; max-height: 55vh; }
+.sheet-text table { border-collapse: collapse; min-width: 100%; }
+.sheet-text tr:first-child { position: sticky; top: 0; background: var(--surface); font-weight: bold; }
+.sheet-text td { border: 1px solid var(--line); padding: 2px 5px; }
+.sheet-text td button:first-of-type { display: block; width: 100%; min-width: 6em; max-width: 24em; min-height: 2em; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: pre; margin: 0; color: inherit; background: transparent; }
+.sheet-text td button:first-of-type:hover:enabled { background: var(--mentalok-hover, light-dark(#ebebef, #333339)); }
