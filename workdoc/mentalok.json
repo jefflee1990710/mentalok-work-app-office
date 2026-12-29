@@ -5,7 +5,7 @@
   "icon": "icon.png",
   "version": "1.0.5",
   "runtime": { "type": "web", "entry": "dist/index.html" },
-  "permissions": ["runtime", "files", "workflow", "agent.tools", "agent.draft"],
+  "permissions": ["runtime", "files", "workflow", "agent.tools", "agent.draft", "agent.message", "agent.request"],
   "fileAssociations": [{"extensions":[".docx"],"actions":["open"]}],
   "skills": [
     {"name":"draft-document","description":"For DOCX reports, proposals and memos, the main agent must read this before delegation. Use create_document, verify, then app_open in WorkDoc unless save-only. Respect refusal.","path":"skills/draft-document/SKILL.md"},

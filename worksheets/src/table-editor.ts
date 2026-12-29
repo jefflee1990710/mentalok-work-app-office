@@ -52,6 +52,12 @@ export async function showTable(file:FileHandle,done:()=>void){
   editor.before(chatActions(table.name,viewId,()=>{
     const cell=activeCell();
     return cell && {range:cellRef(cell.row,cell.column),text:cell.value};
+  },[],false,()=>{
+    const target=selected,expected=editor.value;
+    return value=>{
+      if(!panel.isConnected||busy||!target||selected!==target||editor.value!==expected)throw Error('OFFICE_CHANGED');
+      editor.value=value;agent.changed();status.textContent='請核對內容後套用編輯。';
+    };
   }));
   editor.oninput=agent.changed;
   const pageSize=Math.min(50,Math.floor(2048/width));

@@ -5,7 +5,7 @@
   "icon": "icon.png",
   "version": "1.0.5",
   "runtime": { "type": "web", "entry": "dist/index.html" },
-  "permissions": ["runtime", "files", "workflow", "agent.tools", "agent.draft", "system"],
+  "permissions": ["runtime", "files", "workflow", "agent.tools", "agent.draft", "agent.message", "agent.request", "system"],
   "fileAssociations": [{"extensions":[".xlsx",".csv",".tsv"],"actions":["open"]}],
   "skills": [
     {"name":"design-workbook","description":"For XLSX budgets, trackers and workbooks, the main agent must read this before delegation. Use create_document, verify, then app_open in WorkSheets unless save-only. Respect refusal.","path":"skills/design-workbook/SKILL.md"},

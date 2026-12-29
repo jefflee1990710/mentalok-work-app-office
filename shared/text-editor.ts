@@ -9,7 +9,7 @@ export function showTextEditor(format:Format,bytes:Uint8Array,done:()=>void){
   const doc=textCopy(format,bytes);
   const panel=document.createElement('section');
   const help=document.createElement('p');
-  help.textContent='AI 文字編輯：僅將選取的一項文字或儲存格提供給助理。編輯只會套用至記憶體副本，不會重算公式。關閉前請另存。';
+  help.textContent='AI 文字編輯：請先核對選取文字、範圍或文件引用。編輯只會套用至記憶體副本，不會重算公式。關閉前請另存。';
   const select=document.createElement('select');
   select.setAttribute('aria-label','選取文字或儲存格');
   select.style.maxWidth='100%';
@@ -33,7 +33,15 @@ export function showTextEditor(format:Format,bytes:Uint8Array,done:()=>void){
   let previous:string|undefined;
   const item=()=>doc.items[select.selectedIndex];
   const title={docx:'WorkDoc',xlsx:'WorkSheets',pptx:'WorkSlides'}[format];
-  preview.after(chatActions(title,viewId,()=>item() && ({range:item().label,text:item().text}),doc.targets,format==='xlsx'));
+  preview.after(chatActions(title,viewId,()=>item() && ({range:item().label,text:item().text}),doc.targets,format==='xlsx',()=>{
+    const expected=revision,target=item();
+    return value=>{
+      if(closed||save.disabled||revision!==expected||target!==item())throw Error('OFFICE_CHANGED');
+      const before=target.text;
+      target.replace(value);previous=before;revision++;render();void sync();
+      status.textContent='已更新選取內容，尚未另存。';
+    };
+  }));
   // A formula-only workbook supports range sharing but has no editable literal.
   if(!doc.items.length){
     select.hidden=help.hidden=save.hidden=true;
