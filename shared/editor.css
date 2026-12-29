@@ -9,6 +9,8 @@
   background: var(--mentalok-background, light-dark(#fff, #141416));
 }
 body { margin: 16px; }
+[role=group] :is(select,input) { max-width:100%; box-sizing:border-box; }
+[role=group] input { font:inherit; color:inherit; background:var(--surface); border:1px solid var(--line); border-radius:7px; padding:5px; margin:0 6px 6px 0; }
 button, select {
   font: inherit;
   color: inherit;

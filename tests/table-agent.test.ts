@@ -25,6 +25,10 @@ test('table requests await a one-shot live answer, never a cached selection',()=
   expect(state.response).toMatchObject({id:'R',output:{revision:2}});
   expect(call('take',view)).toBeNull();
   expect(state.response.id).toBe('R');
+  call('active_document');
+  call('take',view);
+  call('ack',{...view,id:'R',output:{format:'csv'}});
+  expect(state.response.output.resourceId).toBe('V');
   call('leave',view);
   expect(call('active_document').error).toBeTruthy();
 });

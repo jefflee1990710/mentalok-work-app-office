@@ -85,7 +85,7 @@ test('active-view reads and one-shot edits require a matching live selection',()
   const call=worker();
   expect(call('active_document').error).toBeTruthy();
   call('register',view);
-  expect(call('active_document')).toMatchObject({token:'T',format:'docx'});
+  expect(call('active_document')).toMatchObject({token:'T',format:'docx',resourceId:'A'});
   expect(call('selection')).toMatchObject({text:'hello',revision:1});
   for(const extra of [{token:'old'},{revision:0},{command:'x'},{path:'/a'},{text:'\0'}])
     expect(call('edit_selection',JSON.stringify({...edit,...extra})).error).toBeTruthy();

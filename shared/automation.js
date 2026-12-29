@@ -26,7 +26,9 @@ function run({operation,input,state,runId}) {
       if(operation==='ack'){
         if(!view.inflight || input.id!==view.inflight)return fail('changed');
         delete view.inflight;
-        return {state:{views,response:{id:input.id,output:input.output,until:now+3000}},output:true};
+        // Match draft references to the live view, never to a path or an edit token.
+        const output=input.output?.format===view.format?{...input.output,resourceId:view.viewId}:input.output;
+        return {state:{views,response:{id:input.id,output,until:now+3000}},output:true};
       }
       const pending=view.pending;
       delete view.pending;
@@ -72,7 +74,7 @@ function run({operation,input,state,runId}) {
     return commit(pending);
   }
   if(view.consumed||view.pending)return fail('busy');
-  if(operation==='active_document')return {output:{token,format,revision}};
+  if(operation==='active_document')return {output:{token,format,revision,resourceId:view.viewId}};
   if(operation==='selection')return {output:{token,revision,label,text}};
   if(operation==='selection_stats')return {output:{token,revision,label,format,characters:Array.from(text).length,canUndo:!!view.canUndo}};
   let data;

@@ -2,7 +2,7 @@
   "name": "mentalok-office",
   "private": true,
   "type": "module",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "mentalokPackage": {
     "id": "mentalok.office",
     "name": "Work Office"
@@ -26,7 +26,7 @@
   },
   "dependencies": {
     "@e965/xlsx": "0.20.3",
-    "@mentalok.io/app-sdk": "file:vendor/mentalok.io-app-sdk-0.7.0.tgz",
+    "@mentalok.io/app-sdk": "file:vendor/mentalok.io-app-sdk-0.9.0.tgz",
     "@xmldom/xmldom": "^0.9.12",
     "docx": "^9.16.2",
     "pptxgenjs": "^4.0.1"

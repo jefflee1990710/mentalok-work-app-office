@@ -43,7 +43,7 @@ test('Office is a single private package with exactly three runtime and file-ena
     }
     expect(parseWebManifest(manifest)).toEqual({
       sdkVersion: 2, id: `mentalok.${slug}`, name, version: pkg.version, icon: 'icon.png',
-      runtime: { type: 'web', entry: 'dist/index.html' }, permissions: ['runtime','files','workflow','agent.tools',...(slug==='worksheets'?['system' as const]:[])],
+      runtime: { type: 'web', entry: 'dist/index.html' }, permissions: ['runtime','files','workflow','agent.tools','agent.draft',...(slug==='worksheets'?['system' as const]:[])],
       tools: ['active_document','selection','edit_selection','save_copy','find_selection','replace_text','append_text','undo_edit','selection_stats',...(slug==='worksheets'?['read_range','find_cells','edit_cell']:[])].map(name=>({name,description:expect.any(String)})),
     });
   }

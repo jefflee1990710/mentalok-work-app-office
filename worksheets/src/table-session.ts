@@ -4,8 +4,7 @@ import type {tableAgent} from './table-agent.js';
 
 type Agent=ReturnType<typeof tableAgent>;
 type Request={id:string;operation:string;data:object};
-export function tableSession(format:string,agent:Agent,locked:()=>boolean,run:(action:()=>Promise<void>)=>Promise<void>,render:()=>void){
-  const viewId=crypto.randomUUID();
+export function tableSession(format:string,agent:Agent,locked:()=>boolean,run:(action:()=>Promise<void>)=>Promise<void>,render:()=>void,viewId=crypto.randomUUID()){
   let token=crypto.randomUUID(),registered=false,polling=false,closed=false;
   function leave(){
     const input={viewId,token};

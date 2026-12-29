@@ -1,6 +1,7 @@
 /** @module office/text-copy — change only existing OOXML literals, never interpret formulas. */
 import {DOMParser,XMLSerializer,type Element} from '@xmldom/xmldom';
 import {unzipSync,zipSync,strToU8} from 'fflate';
+import {chatTargets,type Target} from './chat-targets.js';
 import {checkCopy} from './documents.js';
 
 export type Format='docx'|'xlsx'|'pptx';
@@ -28,11 +29,15 @@ export function textCopy(format:Format,input:Uint8Array){
   };
   const strings=format==='xlsx' && files['xl/sharedStrings.xml'] ? Array.from(parse('xl/sharedStrings.xml').getElementsByTagName('si')) : [];
   const items:{label:string;text:string;replace(value:string):void}[]=[];
+  const targets:Target[]=[];
   const dirty=new Map<string,ReturnType<typeof parse>>();
   for(const path of Object.keys(files).sort()){
     const match=paths[format].exec(path);
     if(!match)continue;
     const doc=parse(path);
+    const scopes=chatTargets(format,doc,match[1],strings);
+    if(targets.length+scopes.length>10000)throw Error('OFFICE_SIZE');
+    targets.push(...scopes);
     const nodes=doc.getElementsByTagName(format==='docx'?'w:t':format==='pptx'?'a:t':'c');
     let index=0;
     for(const node of Array.from(nodes)){
@@ -76,8 +81,8 @@ export function textCopy(format:Format,input:Uint8Array){
       }});
     }
   }
-  if(!items.length)throw Error('OFFICE_FORMAT');
-  return {items,exportCopy(){
+  if(!items.length && !(format==='xlsx' && targets.length))throw Error('OFFICE_FORMAT');
+  return {items,targets,exportCopy(){
     for(const [path,doc] of dirty)files[path]=strToU8(new XMLSerializer().serializeToString(doc));
     const bytes=zipSync(files);
     checkCopy(bytes);

@@ -1,6 +1,8 @@
 /** @module worksheets/table-editor — literal text only; never hand CSV/TSV to Calc. */
 import type { FileHandle } from '@mentalok.io/app-sdk/files';
 import { editCell, readTable, saveTable, viewRows } from './delimited.js';
+import { chatActions } from '../../shared/chat-actions.js';
+import { cellRef } from '../../shared/chat-targets.js';
 import { tableDraft } from './table-draft.js';
 import { tableAgent } from './table-agent.js';
 import { tableSession } from './table-session.js';
@@ -40,11 +42,17 @@ export async function showTable(file:FileHandle,done:()=>void){
   panel.append(title,help,save,close,apply,status,editor,controls);
   let selected:{row:number;column:number}|undefined;
   let page=0,busy=false;
-  const agent=tableAgent(table,()=>{
+  const viewId=crypto.randomUUID();
+  const activeCell=()=>{
     if(!selected)return;
     const original=rows[selected.row][selected.column];
     return {...selected,value:editor.value===original.replace(/\r\n?/g,'\n')?original:editor.value};
-  },draft.changed);
+  };
+  const agent=tableAgent(table,activeCell,draft.changed);
+  editor.before(chatActions(table.name,viewId,()=>{
+    const cell=activeCell();
+    return cell && {range:cellRef(cell.row,cell.column),text:cell.value};
+  }));
   editor.oninput=agent.changed;
   const pageSize=Math.min(50,Math.floor(2048/width));
   // Serialize host prompts and writes so no keystroke can be lost during a save.
@@ -105,7 +113,7 @@ export async function showTable(file:FileHandle,done:()=>void){
   const disconnect=tableSession(table.format,agent,()=>busy,run,()=>{
     rows[0].forEach((value,column)=>{sort.options[column].text=`${column+1} · ${value.slice(0,32)}`;});
     render();status.textContent='助理已更新儲存格，尚未另存。';
-  });
+  },viewId);
   close.onclick=()=>void run(async()=>{
     if(await draft.close()){disconnect();panel.remove();done();selected=undefined;}
   });

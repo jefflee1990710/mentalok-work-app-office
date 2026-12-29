@@ -1,4 +1,5 @@
 /** @module office/text-editor — explicit AI mode, independent from the native runtime. */
+import {chatActions} from './chat-actions.js';
 import {workflow} from '@mentalok.io/app-sdk/workflow';
 import {saveCopy} from './documents.js';
 import {syncSelection} from './selection.js';
@@ -31,6 +32,14 @@ export function showTextEditor(format:Format,bytes:Uint8Array,done:()=>void){
   // Keep undo data in the editor only, never in shared workflow state.
   let previous:string|undefined;
   const item=()=>doc.items[select.selectedIndex];
+  const title={docx:'WorkDoc',xlsx:'WorkSheets',pptx:'WorkSlides'}[format];
+  preview.after(chatActions(title,viewId,()=>item() && ({range:item().label,text:item().text}),doc.targets,format==='xlsx'));
+  // A formula-only workbook supports range sharing but has no editable literal.
+  if(!doc.items.length){
+    select.hidden=help.hidden=save.hidden=true;
+    close.onclick=()=>{panel.remove();done();};
+    return;
+  }
   const render=()=>{
     select.options[select.selectedIndex].text=option(select.selectedIndex);
     preview.textContent=item().text;
